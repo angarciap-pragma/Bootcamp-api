@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.onclass.bootcamp.domain.usecase.DeleteBootcampServiceTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-03-09T22:01:46.229Z" hostname="ANDREA-GARCIA" time="0.054">
+  <properties/>
+  <testcase name="deleteByIdShouldDeleteBootcampAndOrphanCapabilities()" classname="com.onclass.bootcamp.domain.usecase.DeleteBootcampServiceTest" time="0.042"/>
+  <testcase name="deleteByIdShouldFailWhenIdIsInvalid()" classname="com.onclass.bootcamp.domain.usecase.DeleteBootcampServiceTest" time="0.003"/>
+  <testcase name="deleteByIdShouldFailWhenBootcampNotFound()" classname="com.onclass.bootcamp.domain.usecase.DeleteBootcampServiceTest" time="0.008"/>
+  <system-out><![CDATA[2026-03-09T17:01:46.270-05:00  INFO 20444 --- [bootcamp-api] [    Test worker] c.o.b.a.service.DeleteBootcampService    : Bootcamp deleted id=1
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

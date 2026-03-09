@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.onclass.bootcamp.domain.usecase.CreateBootcampServiceTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-03-09T22:01:45.959Z" hostname="ANDREA-GARCIA" time="0.267">
+  <properties/>
+  <testcase name="createBootcampShouldFailWhenIdIsProvided()" classname="com.onclass.bootcamp.domain.usecase.CreateBootcampServiceTest" time="0.243"/>
+  <testcase name="createBootcampShouldSaveWhenNameIsAvailable()" classname="com.onclass.bootcamp.domain.usecase.CreateBootcampServiceTest" time="0.011"/>
+  <testcase name="createBootcampShouldFailWhenPayloadIsNull()" classname="com.onclass.bootcamp.domain.usecase.CreateBootcampServiceTest" time="0.006"/>
+  <testcase name="createBootcampShouldFailWhenNameAlreadyExists()" classname="com.onclass.bootcamp.domain.usecase.CreateBootcampServiceTest" time="0.004"/>
+  <system-out><![CDATA[2026-03-09T17:01:46.212-05:00  INFO 20444 --- [bootcamp-api] [    Test worker] c.o.b.a.service.CreateBootcampService    : HU8 report publication completed for bootcampId=1
+2026-03-09T17:01:46.212-05:00  INFO 20444 --- [bootcamp-api] [    Test worker] c.o.b.a.service.CreateBootcampService    : Bootcamp persisted from application layer with id=1
+2026-03-09T17:01:46.225-05:00  WARN 20444 --- [bootcamp-api] [    Test worker] c.o.b.a.service.CreateBootcampService    : Business conflict: duplicated bootcamp name 'Bootcamp Java'
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -2,21 +2,20 @@ package com.onclass.bootcamp.domain.model;
 
 import com.onclass.bootcamp.domain.exception.ValidationException;
 import lombok.Getter;
+import lombok.ToString;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
+@ToString
 @Getter
 public class Bootcamp {
 
-    private static final int MIN_CAPABILITIES = 1;
     private static final int MAX_CAPABILITIES = 4;
 
     private final Long id;
     private final String name;
+
     private final String description;
     private final LocalDate launchDate;
     private final Integer durationWeeks;
@@ -69,9 +68,7 @@ public class Bootcamp {
             throw new ValidationException("Bootcamp name is required");
         }
 
-        String value = name.trim();
-
-        return value;
+        return name.trim();
     }
 
     private static String validateDescription(String description) {
@@ -79,9 +76,7 @@ public class Bootcamp {
             throw new ValidationException("Bootcamp description is required");
         }
 
-        String value = description.trim();
-
-        return value;
+        return description.trim();
     }
 
     private static LocalDate validateLaunchDate(LocalDate launchDate) {
@@ -104,21 +99,25 @@ public class Bootcamp {
         }
 
         List<Long> values = new ArrayList<>(capabilityIds);
-        if (values.size() < MIN_CAPABILITIES) {
+        if (values.isEmpty()) {
             throw new ValidationException("Bootcamp must have at least 1 capability");
         }
         if (values.size() > MAX_CAPABILITIES) {
             throw new ValidationException("Bootcamp supports at most 4 capabilities");
         }
-        if (values.stream().anyMatch(id -> id == null || id <= 0)) {
+        if (values.stream().anyMatch(id -> id == null || id <= 0)) { // Convierte `values` en `stream()`, evalua cada elemento con la lambda `id -> ...` y retorna `true` si algun id es nulo o menor o igual a cero.
             throw new ValidationException("Bootcamp capabilityIds contain invalid ids");
         }
 
-        Set<Long> unique = new LinkedHashSet<>(values);
-        if (unique.size() != values.size()) {
+        Set<Long> unique = new LinkedHashSet<>(values); // Crea un `LinkedHashSet` a partir de la lista para eliminar repetidos conservando el orden de insercion.
+        if (unique.size() != values.size()) { // Compara el tamaño del set con el tamaño de la lista original para detectar elementos repetidos.
             throw new ValidationException("Bootcamp capabilityIds cannot be repeated");
         }
 
-        return List.copyOf(values);
+        return List.copyOf(values); // Retorna una copia inmodificable de la lista validada usando `List.copyOf(...)`.
+    }
+
+    public String normalizedName() {
+        return name.trim().toLowerCase(Locale.ROOT);
     }
 }

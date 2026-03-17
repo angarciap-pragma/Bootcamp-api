@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BootcampRouter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">bootcamp-api</a> &gt; <a href="index.source.html" class="el_package">com.onclass.bootcamp.infrastructure.input.rest.router</a> &gt; <span class="el_source">BootcampRouter.java</span></div><h1>BootcampRouter.java</h1><pre class="source lang-java linenums">package com.onclass.bootcamp.infrastructure.input.rest.router;
+
+import com.onclass.bootcamp.infrastructure.input.rest.handler.BootcampHandler;
+import com.onclass.bootcamp.infrastructure.input.rest.routes.BootcampRoutes;
+import com.onclass.bootcamp.infrastructure.input.rest.dto.request.CreateBootcampRequest;
+import com.onclass.bootcamp.infrastructure.input.rest.dto.response.ErrorResponse;
+import com.onclass.bootcamp.infrastructure.input.rest.dto.response.BootcampResponse;
+import com.onclass.bootcamp.domain.model.BootcampPage;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import org.springdoc.core.annotations.RouterOperation;
+import org.springdoc.core.annotations.RouterOperations;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.reactive.function.server.RouterFunction;
+import org.springframework.web.reactive.function.server.RouterFunctions;
+import org.springframework.web.reactive.function.server.ServerResponse;
+
+import static org.springframework.web.reactive.function.server.RequestPredicates.DELETE;
+import static org.springframework.web.reactive.function.server.RequestPredicates.GET;
+import static org.springframework.web.reactive.function.server.RequestPredicates.POST;
+
+// Configura rutas funcionales WebFlux del modulo de bootcamps.
+/**
+ * Configura las rutas funcionales y la documentacion OpenAPI del microservicio de bootcamps.
+ */
+@Configuration
+<span class="fc" id="L33">public class BootcampRouter {</span>
+
+    @Bean
+    @RouterOperations({
+            @RouterOperation(
+                    path = BootcampRoutes.BASE_PATH,
+                    method = RequestMethod.POST,
+                    operation = @Operation(
+                            operationId = &quot;createBootcamp&quot;,
+                            summary = &quot;Register bootcamp&quot;,
+                            description = &quot;Registers a bootcamp with associated capabilities&quot;,
+                            requestBody = @RequestBody(
+                                    required = true,
+                                    description = &quot;Payload to create a bootcamp&quot;,
+                                    content = @Content(schema = @Schema(implementation = CreateBootcampRequest.class))
+                            ),
+                            responses = {
+                                    @ApiResponse(
+                                            responseCode = &quot;201&quot;,
+                                            description = &quot;Bootcamp created&quot;,
+                                            content = @Content(schema = @Schema(implementation = BootcampResponse.class))
+                                    ),
+                                    @ApiResponse(
+                                            responseCode = &quot;400&quot;,
+                                            description = &quot;Invalid payload&quot;,
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class))
+                                    ),
+                                    @ApiResponse(
+                                            responseCode = &quot;409&quot;,
+                                            description = &quot;Bootcamp name already exists&quot;,
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class))
+                                    )
+                            }
+                    )
+            ),
+            @RouterOperation(
+                    path = BootcampRoutes.BASE_PATH,
+                    method = RequestMethod.GET,
+                    operation = @Operation(
+                            operationId = &quot;listBootcamps&quot;,
+                            summary = &quot;List bootcamps&quot;,
+                            description = &quot;Lists bootcamps paginated and sorted by name or capability count&quot;,
+                            parameters = {
+                                    @Parameter(name = &quot;page&quot;, description = &quot;Page index (starts at 0)&quot;),
+                                    @Parameter(name = &quot;size&quot;, description = &quot;Page size&quot;),
+                                    @Parameter(name = &quot;sortBy&quot;, description = &quot;name or capabilityCount&quot;),
+                                    @Parameter(name = &quot;direction&quot;, description = &quot;asc or desc&quot;)
+                            },
+                            responses = {
+                                    @ApiResponse(
+                                            responseCode = &quot;200&quot;,
+                                            description = &quot;Bootcamp page returned&quot;,
+                                            content = @Content(schema = @Schema(implementation = BootcampPage.class))
+                                    ),
+                                    @ApiResponse(
+                                            responseCode = &quot;400&quot;,
+                                            description = &quot;Invalid query params&quot;,
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class))
+                                    )
+                            }
+                    )
+            ),
+            @RouterOperation(
+                    path = BootcampRoutes.BASE_PATH + &quot;/{id}&quot;,
+                    method = RequestMethod.DELETE,
+                    operation = @Operation(
+                            operationId = &quot;deleteBootcampById&quot;,
+                            summary = &quot;Delete bootcamp by id&quot;,
+                            description = &quot;Deletes a bootcamp and orphan capabilities&quot;,
+                            parameters = {
+                                    @Parameter(name = &quot;id&quot;, description = &quot;Bootcamp id&quot;)
+                            },
+                            responses = {
+                                    @ApiResponse(
+                                            responseCode = &quot;204&quot;,
+                                            description = &quot;Bootcamp deleted&quot;
+                                    ),
+                                    @ApiResponse(
+                                            responseCode = &quot;400&quot;,
+                                            description = &quot;Invalid id&quot;,
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class))
+                                    ),
+                                    @ApiResponse(
+                                            responseCode = &quot;404&quot;,
+                                            description = &quot;Bootcamp not found&quot;,
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class))
+                                    )
+                            }
+                    )
+            )
+    })
+    public RouterFunction&lt;ServerResponse&gt; bootcampRoutes(BootcampHandler bootcampHandler) {
+<span class="fc" id="L125">        return RouterFunctions</span>
+<span class="fc" id="L126">                .route(POST(BootcampRoutes.BASE_PATH),</span>
+<span class="fc" id="L127">                        bootcampHandler::createBootcamp)</span>
+<span class="fc" id="L128">                .andRoute(GET(BootcampRoutes.BASE_PATH),</span>
+<span class="fc" id="L129">                        bootcampHandler::listBootcamps)</span>
+<span class="fc" id="L130">                .andRoute(DELETE(BootcampRoutes.BASE_PATH + &quot;/{id}&quot;),</span>
+<span class="fc" id="L131">                        bootcampHandler::deleteBootcampById);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

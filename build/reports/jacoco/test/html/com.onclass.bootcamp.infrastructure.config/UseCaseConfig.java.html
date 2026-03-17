@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UseCaseConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">bootcamp-api</a> &gt; <a href="index.source.html" class="el_package">com.onclass.bootcamp.infrastructure.config</a> &gt; <span class="el_source">UseCaseConfig.java</span></div><h1>UseCaseConfig.java</h1><pre class="source lang-java linenums">package com.onclass.bootcamp.infrastructure.config;
+
+import com.onclass.bootcamp.application.service.CreateBootcampService;
+import com.onclass.bootcamp.application.service.DeleteBootcampService;
+import com.onclass.bootcamp.application.service.ListBootcampsService;
+import com.onclass.bootcamp.domain.port.BootcampReportCommandPort;
+import com.onclass.bootcamp.domain.port.BootcampRepositoryPort;
+import com.onclass.bootcamp.domain.port.CapabilityCommandPort;
+import com.onclass.bootcamp.domain.port.CapabilityQueryPort;
+import com.onclass.bootcamp.domain.usecase.CreateBootcampUseCase;
+import com.onclass.bootcamp.domain.usecase.DeleteBootcampUseCase;
+import com.onclass.bootcamp.domain.usecase.ListBootcampsUseCase;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.ReactiveTransactionManager;
+import org.springframework.transaction.reactive.TransactionalOperator;
+
+// Declara beans necesarios para armar el caso de uso en tiempo de ejecucion.
+@Configuration
+<span class="fc" id="L20">public class UseCaseConfig {</span>
+
+    // Expone el servicio de dominio con su puerto de persistencia conectado.
+    @Bean
+    public CreateBootcampUseCase bootcampServicePort(
+            BootcampRepositoryPort bootcampRepositoryPort,
+            CapabilityQueryPort capabilityQueryPort,
+            BootcampReportCommandPort bootcampReportCommandPort
+    ) {
+<span class="nc" id="L29">        return new CreateBootcampService(bootcampRepositoryPort, capabilityQueryPort, bootcampReportCommandPort);</span>
+    }
+
+    // Expone el caso de uso de listado HU5.
+    @Bean
+    public ListBootcampsUseCase listBootcampsUseCase(
+            BootcampRepositoryPort bootcampRepositoryPort,
+            CapabilityQueryPort capabilityQueryPort
+    ) {
+<span class="nc" id="L38">        return new ListBootcampsService(bootcampRepositoryPort, capabilityQueryPort);</span>
+    }
+
+    @Bean
+    public DeleteBootcampUseCase deleteBootcampUseCase(
+            BootcampRepositoryPort bootcampRepositoryPort,
+            CapabilityCommandPort capabilityCommandPort,
+            TransactionalOperator transactionalOperator
+    ) {
+<span class="nc" id="L47">        return new DeleteBootcampService(bootcampRepositoryPort, capabilityCommandPort, transactionalOperator);</span>
+    }
+
+    @Bean
+    public TransactionalOperator transactionalOperator(ReactiveTransactionManager transactionManager) {
+<span class="fc" id="L52">        return TransactionalOperator.create(transactionManager);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

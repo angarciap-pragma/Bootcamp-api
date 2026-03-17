@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DeleteBootcampService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">bootcamp-api</a> &gt; <a href="index.source.html" class="el_package">com.onclass.bootcamp.application.service</a> &gt; <span class="el_source">DeleteBootcampService.java</span></div><h1>DeleteBootcampService.java</h1><pre class="source lang-java linenums">package com.onclass.bootcamp.application.service;
+
+import com.onclass.bootcamp.domain.exception.NotFoundException;
+import com.onclass.bootcamp.domain.exception.ValidationException;
+import com.onclass.bootcamp.domain.port.BootcampRepositoryPort;
+import com.onclass.bootcamp.domain.port.CapabilityCommandPort;
+import com.onclass.bootcamp.domain.usecase.DeleteBootcampUseCase;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.transaction.reactive.TransactionalOperator;
+import reactor.core.publisher.Mono;
+
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+<span class="fc" id="L17">@Slf4j</span>
+@RequiredArgsConstructor
+public class DeleteBootcampService implements DeleteBootcampUseCase {
+
+    private final BootcampRepositoryPort bootcampRepositoryPort;
+    private final CapabilityCommandPort capabilityCommandPort;
+    private final TransactionalOperator transactionalOperator;
+
+    @Override
+    public Mono&lt;Void&gt; deleteById(Long id) {
+<span class="pc bpc" id="L27" title="1 of 4 branches missed.">        if (id == null || id &lt;= 0) {</span>
+<span class="fc" id="L28">            return Mono.error(new ValidationException(&quot;Bootcamp id must be greater than 0&quot;));</span>
+        }
+
+<span class="fc" id="L31">        return bootcampRepositoryPort.findById(id)</span>
+<span class="fc" id="L32">                .switchIfEmpty(Mono.error(new NotFoundException(&quot;Bootcamp not found&quot;)))</span>
+<span class="fc" id="L33">                .flatMap(targetBootcamp -&gt; bootcampRepositoryPort.findAll()</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">                        .filter(existing -&gt; !existing.getId().equals(id))</span>
+<span class="fc" id="L35">                        .collectList()</span>
+<span class="fc" id="L36">                        .flatMap(otherBootcamps -&gt; {</span>
+                            // Calcula capacidades que siguen referenciadas por otros bootcamps.
+<span class="fc" id="L38">                            Set&lt;Long&gt; stillReferencedCapabilityIds = otherBootcamps.stream()</span>
+<span class="fc" id="L39">                                    .flatMap(bootcamp -&gt; bootcamp.getCapabilityIds().stream())</span>
+<span class="fc" id="L40">                                    .collect(Collectors.toSet());</span>
+
+                            // Calcula capacidades huerfanas del bootcamp objetivo.
+<span class="fc" id="L43">                            List&lt;Long&gt; orphanCapabilityIds = targetBootcamp.getCapabilityIds().stream()</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">                                    .filter(capabilityId -&gt; !stillReferencedCapabilityIds.contains(capabilityId))</span>
+<span class="fc" id="L45">                                    .toList();</span>
+
+<span class="fc" id="L47">                            log.debug(&quot;Deleting bootcamp id={} with orphan capabilityIds={}&quot;, id, orphanCapabilityIds);</span>
+<span class="fc" id="L48">                            return bootcampRepositoryPort.deleteById(id)</span>
+<span class="fc" id="L49">                                    .then(capabilityCommandPort.deleteByIds(orphanCapabilityIds))</span>
+<span class="fc" id="L50">                                    .as(transactionalOperator::transactional)</span>
+<span class="fc" id="L51">                                    .doOnSuccess(unused -&gt; log.info(&quot;Bootcamp deleted id={}&quot;, id));</span>
+                        }));
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

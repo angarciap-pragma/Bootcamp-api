@@ -26,6 +26,9 @@ import static org.springframework.web.reactive.function.server.RequestPredicates
 import static org.springframework.web.reactive.function.server.RequestPredicates.POST;
 
 // Configura rutas funcionales WebFlux del modulo de bootcamps.
+/**
+ * Configura las rutas funcionales y la documentacion OpenAPI del microservicio de bootcamps.
+ */
 @Configuration
 public class BootcampRouter {
 

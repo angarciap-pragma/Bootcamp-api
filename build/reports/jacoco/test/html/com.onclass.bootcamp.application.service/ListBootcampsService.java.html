@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ListBootcampsService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">bootcamp-api</a> &gt; <a href="index.source.html" class="el_package">com.onclass.bootcamp.application.service</a> &gt; <span class="el_source">ListBootcampsService.java</span></div><h1>ListBootcampsService.java</h1><pre class="source lang-java linenums">package com.onclass.bootcamp.application.service;
+
+import com.onclass.bootcamp.domain.exception.ValidationException;
+import com.onclass.bootcamp.domain.model.Bootcamp;
+import com.onclass.bootcamp.domain.model.BootcampListItem;
+import com.onclass.bootcamp.domain.model.BootcampPage;
+import com.onclass.bootcamp.domain.model.CapabilityItem;
+import com.onclass.bootcamp.domain.port.BootcampRepositoryPort;
+import com.onclass.bootcamp.domain.port.CapabilityQueryPort;
+import com.onclass.bootcamp.domain.usecase.ListBootcampsUseCase;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import reactor.core.publisher.Mono;
+
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * Implementa el caso de uso de listado paginado y enriquecido de bootcamps.
+ */
+<span class="fc" id="L23">@Slf4j</span>
+@RequiredArgsConstructor
+public class ListBootcampsService implements ListBootcampsUseCase {
+
+    // Nombre del criterio de orden por nombre del bootcamp.
+    private static final String SORT_BY_NAME = &quot;name&quot;;
+    // Nombre del criterio de orden por cantidad de capacidades.
+    private static final String SORT_BY_CAPABILITY_COUNT = &quot;capabilityCount&quot;;
+    // Valor permitido para direccion ascendente.
+    private static final String SORT_ASC = &quot;asc&quot;;
+    // Valor permitido para direccion descendente.
+    private static final String SORT_DESC = &quot;desc&quot;;
+
+    // Puerto de salida para acceder a bootcamps persistidos.
+    private final BootcampRepositoryPort bootcampRepositoryPort;
+    // Puerto de salida para consultar capacidades desde capability-api.
+    private final CapabilityQueryPort capabilityQueryPort;
+
+    @Override
+    public Mono&lt;BootcampPage&gt; listBootcamps(int page, int size, String sortBy, String direction) {
+        // Validamos page y size antes de cualquier consulta.
+<span class="fc" id="L44">        validatePageParams(page, size);</span>
+        // Normalizamos y validamos el campo de orden.
+<span class="fc" id="L46">        String normalizedSortBy = normalizeSortBy(sortBy);</span>
+        // Normalizamos y validamos la direccion del orden.
+<span class="fc" id="L48">        String normalizedDirection = normalizeDirection(direction);</span>
+<span class="fc" id="L49">        log.debug(&quot;HU5 listBootcamps normalized params: page={}, size={}, sortBy={}, direction={}&quot;,</span>
+<span class="fc" id="L50">                page, size, normalizedSortBy, normalizedDirection);</span>
+
+        // La pagina ya llega ordenada desde persistencia para evitar cargar todo en memoria.
+<span class="fc" id="L53">        return bootcampRepositoryPort.findPage(page, size, normalizedSortBy, normalizedDirection)</span>
+<span class="fc" id="L54">                .collectList()</span>
+<span class="fc" id="L55">                .zipWith(bootcampRepositoryPort.count())</span>
+<span class="fc" id="L56">                .flatMap(tuple -&gt; buildPage(</span>
+<span class="fc" id="L57">                        tuple.getT1(),</span>
+                        page,
+                        size,
+<span class="fc" id="L60">                        tuple.getT2().intValue(),</span>
+                        normalizedSortBy,
+                        normalizedDirection
+                ))
+<span class="fc" id="L64">                .doOnSuccess(pageResponse -&gt; log.info(</span>
+                        &quot;HU5 completada: totalElements={}, totalPages={}, pageSize={}&quot;,
+<span class="fc" id="L66">                        pageResponse.totalElements(), pageResponse.totalPages(), pageResponse.content().size()));</span>
+    }
+
+    private Mono&lt;BootcampPage&gt; buildPage(
+            List&lt;Bootcamp&gt; pageContent,
+            int page,
+            int size,
+            int totalElements,
+            String sortBy,
+            String direction
+    ) {
+<span class="fc" id="L77">        log.debug(&quot;Bootcamps recuperados para la pagina solicitada: {}&quot;, pageContent.size());</span>
+
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (pageContent.isEmpty()) {</span>
+<span class="fc" id="L80">            return Mono.just(toPage(pageContent, page, size, totalElements, sortBy, direction, List.of()));</span>
+        }
+
+<span class="fc" id="L83">        List&lt;Long&gt; capabilityIds = pageContent.stream()</span>
+<span class="fc" id="L84">                .flatMap(bootcamp -&gt; bootcamp.getCapabilityIds().stream())</span>
+<span class="fc" id="L85">                .distinct()</span>
+<span class="fc" id="L86">                .toList();</span>
+<span class="fc" id="L87">        log.debug(&quot;Capability ids to resolve from capability-api: {}&quot;, capabilityIds);</span>
+
+<span class="fc" id="L89">        return capabilityQueryPort.findByIds(capabilityIds)</span>
+<span class="fc" id="L90">                .defaultIfEmpty(List.of())</span>
+<span class="fc" id="L91">                .map(capabilities -&gt; toPage(</span>
+                        pageContent,
+                        page,
+                        size,
+                        totalElements,
+                        sortBy,
+                        direction,
+                        capabilities
+                ));
+    }
+
+    private BootcampPage toPage(
+            List&lt;Bootcamp&gt; pageContent,
+            int page,
+            int size,
+            int totalElements,
+            String sortBy,
+            String direction,
+            List&lt;CapabilityItem&gt; capabilities
+    ) {
+        // Armamos un mapa id -&gt; capacidad para buscar rapido por id.
+<span class="fc" id="L112">        Map&lt;Long, CapabilityItem&gt; capabilitiesById = capabilities.stream()</span>
+<span class="pc" id="L113">                .collect(Collectors.toMap(CapabilityItem::id, Function.identity(), (left, right) -&gt; left));</span>
+
+        // Convertimos cada bootcamp en el item de salida HU5.
+<span class="fc" id="L116">        List&lt;BootcampListItem&gt; content = pageContent.stream()</span>
+<span class="fc" id="L117">                .map(bootcamp -&gt; new BootcampListItem(</span>
+<span class="fc" id="L118">                        bootcamp.getId(),</span>
+<span class="fc" id="L119">                        bootcamp.getName(),</span>
+<span class="fc" id="L120">                        bootcamp.getDescription(),</span>
+<span class="fc" id="L121">                        bootcamp.getLaunchDate(),</span>
+<span class="fc" id="L122">                        bootcamp.getDurationWeeks(),</span>
+                        // Para cada capabilityId buscamos la capacidad completa.
+<span class="fc" id="L124">                        bootcamp.getCapabilityIds().stream()</span>
+<span class="fc" id="L125">                                .map(capabilityId -&gt; capabilitiesById.getOrDefault(</span>
+                                        capabilityId,
+                                        // Si capability-api no devolvio ese id, respondemos un fallback.
+<span class="fc" id="L128">                                        new CapabilityItem(capabilityId, &quot;Unknown&quot;, List.of())</span>
+                                ))
+<span class="fc" id="L130">                                .toList()</span>
+                ))
+<span class="fc" id="L132">                .toList();</span>
+
+        // Calculamos total de paginas (redondeo hacia arriba).
+<span class="pc bpc" id="L135" title="1 of 2 branches missed.">        int totalPages = totalElements == 0 ? 0 : (int) Math.ceil((double) totalElements / size);</span>
+        // Retornamos el objeto de pagina completo.
+<span class="fc" id="L137">        return new BootcampPage(content, page, size, totalElements, totalPages, sortBy, direction);</span>
+    }
+
+    private void validatePageParams(int page, int size) {
+        // page no puede ser negativo.
+<span class="pc bpc" id="L142" title="1 of 2 branches missed.">        if (page &lt; 0) {</span>
+<span class="nc" id="L143">            throw new ValidationException(&quot;Page must be greater than or equal to 0&quot;);</span>
+        }
+        // size debe ser mayor que cero.
+<span class="pc bpc" id="L146" title="1 of 2 branches missed.">        if (size &lt;= 0) {</span>
+<span class="nc" id="L147">            throw new ValidationException(&quot;Size must be greater than 0&quot;);</span>
+        }
+<span class="fc" id="L149">    }</span>
+
+    private String normalizeSortBy(String sortBy) {
+        // Si no viene sortBy usamos orden por nombre.
+<span class="pc bpc" id="L153" title="2 of 4 branches missed.">        if (sortBy == null || sortBy.isBlank()) {</span>
+<span class="nc" id="L154">            return SORT_BY_NAME;</span>
+        }
+        // Limpiamos espacios alrededor.
+<span class="fc" id="L157">        String value = sortBy.trim();</span>
+        // Validamos contra los dos criterios permitidos por HU5.
+<span class="fc bfc" id="L159" title="All 4 branches covered.">        if (!SORT_BY_NAME.equals(value) &amp;&amp; !SORT_BY_CAPABILITY_COUNT.equals(value)) {</span>
+<span class="fc" id="L160">            throw new ValidationException(&quot;SortBy must be 'name' or 'capabilityCount'&quot;);</span>
+        }
+<span class="fc" id="L162">        return value;</span>
+    }
+
+    private String normalizeDirection(String direction) {
+        // Si no viene direction usamos ascendente.
+<span class="pc bpc" id="L167" title="2 of 4 branches missed.">        if (direction == null || direction.isBlank()) {</span>
+<span class="nc" id="L168">            return SORT_ASC;</span>
+        }
+        // Normalizamos a minusculas para evitar errores por mayusculas.
+<span class="fc" id="L171">        String value = direction.trim().toLowerCase();</span>
+        // Validamos contra los dos valores permitidos.
+<span class="fc bfc" id="L173" title="All 4 branches covered.">        if (!SORT_ASC.equals(value) &amp;&amp; !SORT_DESC.equals(value)) {</span>
+<span class="fc" id="L174">            throw new ValidationException(&quot;Direction must be 'asc' or 'desc'&quot;);</span>
+        }
+<span class="fc" id="L176">        return value;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

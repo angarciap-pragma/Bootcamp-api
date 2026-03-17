@@ -2,6 +2,7 @@ plugins {
 	id 'java'
 	id 'org.springframework.boot' version '3.4.3'
 	id 'io.spring.dependency-management' version '1.1.7'
+	id 'jacoco'
 }
 
 group = 'com.onclass'
@@ -22,9 +23,10 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-webflux' //api reactiva
 	implementation 'org.springframework.boot:spring-boot-starter-data-r2dbc' //acceso recativo a MySql
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-actuator' // Health checks and metrics
 	implementation 'org.springdoc:springdoc-openapi-starter-webflux-ui:2.8.5'
 	implementation 'org.mapstruct:mapstruct:1.6.3' //mapeo entre capas
-	compileOnly 'org.projectlombok:lombok' //logs y reducción de boilerplate.
+	compileOnly 'org.projectlombok:lombok' //logs y reducciÃƒÂ³n de boilerplate.
 	compileOnly 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
 	annotationProcessor 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
@@ -36,6 +38,8 @@ dependencies {
 
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testImplementation 'io.projectreactor:reactor-test'
+	testImplementation 'io.r2dbc:r2dbc-h2'
+	testImplementation 'com.h2database:h2'
 	testCompileOnly 'org.projectlombok:lombok'
 	testCompileOnly 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
 	testAnnotationProcessor 'org.projectlombok:lombok'
@@ -46,4 +50,13 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	finalizedBy jacocoTestReport
+}
+
+jacocoTestReport {
+	dependsOn test
+	reports {
+		xml.required = true
+		html.required = true
+	}
 }

@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CapabilityQueryAdapter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">bootcamp-api</a> &gt; <a href="index.source.html" class="el_package">com.onclass.bootcamp.infrastructure.output.webclient</a> &gt; <span class="el_source">CapabilityQueryAdapter.java</span></div><h1>CapabilityQueryAdapter.java</h1><pre class="source lang-java linenums">package com.onclass.bootcamp.infrastructure.output.webclient;
+
+import com.onclass.bootcamp.domain.model.CapabilityItem;
+import com.onclass.bootcamp.domain.model.TechnologyItem;
+import com.onclass.bootcamp.domain.port.CapabilityCommandPort;
+import com.onclass.bootcamp.domain.port.CapabilityQueryPort;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Component
+<span class="fc" id="L19">@Slf4j</span>
+@RequiredArgsConstructor
+public class CapabilityQueryAdapter implements CapabilityQueryPort, CapabilityCommandPort {
+
+    private final WebClient.Builder webClientBuilder;
+
+    @Value(&quot;${capability.api.base-url:http://localhost:8081}&quot;)
+    private String capabilityApiBaseUrl;
+
+    @Override
+    public Mono&lt;List&lt;CapabilityItem&gt;&gt; findByIds(List&lt;Long&gt; ids) {
+<span class="nc bnc" id="L30" title="All 4 branches missed.">        if (ids == null || ids.isEmpty()) { // Si no hay ids, devolvemos lista vacia sin hacer llamadas remotas.</span>
+<span class="nc" id="L31">            log.debug(&quot;findByIds: no ids received, returning empty list&quot;);</span>
+<span class="nc" id="L32">            return Mono.just(List.of());</span>
+        }
+
+        // Convertimos a set para buscar ids de forma eficiente.
+<span class="nc" id="L36">        Set&lt;Long&gt; requestedIds = ids.stream().collect(Collectors.toSet());</span>
+
+        // Construimos el cliente apuntando a capability-api.
+<span class="nc" id="L39">        WebClient webClient = webClientBuilder.baseUrl(capabilityApiBaseUrl).build();</span>
+<span class="nc" id="L40">        log.debug(&quot;Calling capability-api at '{}' for ids={}&quot;, capabilityApiBaseUrl, ids);</span>
+
+        // Hacemos una sola consulta paginada &quot;grande&quot; para leer capacidades disponibles.
+<span class="nc" id="L43">        return webClient.get()</span>
+<span class="nc" id="L44">                .uri(&quot;/api/v1/capabilities?page=0&amp;size=1000&amp;sortBy=name&amp;direction=asc&quot;)</span>
+<span class="nc" id="L45">                .retrieve()</span>
+                // Convertimos el JSON remoto al DTO local.
+<span class="nc" id="L47">                .bodyToMono(CapabilityPageResponse.class)</span>
+                // Transformamos ese DTO a nuestros modelos de dominio.
+<span class="nc" id="L49">                .map(response -&gt; response.content().stream()</span>
+                        // Nos quedamos solo con las capacidades que el bootcamp necesita.
+<span class="nc" id="L51">                        .filter(item -&gt; requestedIds.contains(item.id()))</span>
+                        // Mapeamos a CapabilityItem del dominio de bootcamp-api.
+<span class="nc" id="L53">                        .map(item -&gt; new CapabilityItem(</span>
+<span class="nc" id="L54">                                item.id(),</span>
+<span class="nc" id="L55">                                item.name(),</span>
+<span class="nc" id="L56">                                item.technologies().stream()</span>
+<span class="nc" id="L57">                                        .map(technology -&gt; new TechnologyItem(technology.id(), technology.name()))</span>
+<span class="nc" id="L58">                                        .toList()</span>
+                        ))
+<span class="nc" id="L60">                        .toList())</span>
+<span class="nc" id="L61">                .doOnNext(resolved -&gt; log.debug(&quot;Resolved capabilities from capability-api: {}&quot;, resolved.size()))</span>
+                // Si capability-api falla, no tumbamos HU5: respondemos &quot;Unknown&quot; por id.
+<span class="nc" id="L63">                .onErrorResume(error -&gt; {</span>
+<span class="nc" id="L64">                    log.warn(&quot;Unable to query capability-api: {}&quot;, error.getMessage());</span>
+<span class="nc" id="L65">                    return Mono.just(ids.stream()</span>
+<span class="nc" id="L66">                            .map(id -&gt; new CapabilityItem(id, &quot;Unknown&quot;, List.of()))</span>
+<span class="nc" id="L67">                            .toList());</span>
+                });
+    }
+
+    // DTO interno que representa la pagina de capability-api.
+<span class="nc" id="L72">    private record CapabilityPageResponse(List&lt;CapabilityResponseItem&gt; content) {</span>
+    }
+
+    // DTO interno para cada capacidad remota.
+<span class="nc" id="L76">    private record CapabilityResponseItem(Long id, String name, List&lt;TechnologyResponseItem&gt; technologies) {</span>
+    }
+
+    // DTO interno para cada tecnologia remota.
+<span class="nc" id="L80">    private record TechnologyResponseItem(Long id, String name) {</span>
+    }
+
+    @Override
+    public Mono&lt;Void&gt; deleteByIds(List&lt;Long&gt; capabilityIds) {
+<span class="nc bnc" id="L85" title="All 4 branches missed.">        if (capabilityIds == null || capabilityIds.isEmpty()) {</span>
+<span class="nc" id="L86">            return Mono.empty();</span>
+        }
+
+<span class="nc" id="L89">        WebClient webClient = webClientBuilder.baseUrl(capabilityApiBaseUrl).build();</span>
+<span class="nc" id="L90">        log.debug(&quot;Deleting orphan capabilities in capability-api. ids={}&quot;, capabilityIds);</span>
+<span class="nc" id="L91">        return reactor.core.publisher.Flux.fromIterable(capabilityIds)</span>
+<span class="nc" id="L92">                .concatMap(id -&gt; webClient.delete()</span>
+<span class="nc" id="L93">                        .uri(&quot;/api/v1/capabilities/{id}&quot;, id)</span>
+<span class="nc" id="L94">                        .retrieve()</span>
+<span class="nc" id="L95">                        .toBodilessEntity()</span>
+<span class="nc" id="L96">                        .doOnNext(response -&gt; log.info(&quot;Delete capability request completed for id={} status={}&quot;, id, response.getStatusCode())))</span>
+<span class="nc" id="L97">                .then();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

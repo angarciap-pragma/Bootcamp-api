@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Bootcamp.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">bootcamp-api</a> &gt; <a href="index.source.html" class="el_package">com.onclass.bootcamp.domain.model</a> &gt; <span class="el_source">Bootcamp.java</span></div><h1>Bootcamp.java</h1><pre class="source lang-java linenums">package com.onclass.bootcamp.domain.model;
+
+import com.onclass.bootcamp.domain.exception.ValidationException;
+import lombok.Getter;
+import lombok.ToString;
+
+import java.time.LocalDate;
+import java.util.*;
+
+@ToString
+@Getter
+public class Bootcamp {
+
+    private static final int MAX_CAPABILITIES = 4;
+
+    private final Long id;
+    private final String name;
+
+    private final String description;
+    private final LocalDate launchDate;
+    private final Integer durationWeeks;
+    private final List&lt;Long&gt; capabilityIds;
+
+    private Bootcamp(
+            Long id,
+            String name,
+            String description,
+            LocalDate launchDate,
+            Integer durationWeeks,
+            List&lt;Long&gt; capabilityIds
+<span class="fc" id="L31">    ) {</span>
+<span class="fc" id="L32">        this.id = id;</span>
+<span class="fc" id="L33">        this.name = validateName(name);</span>
+<span class="fc" id="L34">        this.description = validateDescription(description);</span>
+<span class="fc" id="L35">        this.launchDate = validateLaunchDate(launchDate);</span>
+<span class="fc" id="L36">        this.durationWeeks = validateDurationWeeks(durationWeeks);</span>
+<span class="fc" id="L37">        this.capabilityIds = validateCapabilityIds(capabilityIds);</span>
+<span class="fc" id="L38">    }</span>
+
+    // Factory para crear un nuevo bootcamp en el flujo de HU4.
+    public static Bootcamp create(
+            String name,
+            String description,
+            LocalDate launchDate,
+            Integer durationWeeks,
+            List&lt;Long&gt; capabilityIds
+    ) {
+<span class="fc" id="L48">        return new Bootcamp(null, name, description, launchDate, durationWeeks, capabilityIds);</span>
+    }
+
+    // Factory para reconstruir un bootcamp desde persistencia.
+    public static Bootcamp rehydrate(
+            Long id,
+            String name,
+            String description,
+            LocalDate launchDate,
+            Integer durationWeeks,
+            List&lt;Long&gt; capabilityIds
+    ) {
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">        if (id == null) {</span>
+<span class="nc" id="L61">            throw new ValidationException(&quot;Bootcamp id is required&quot;);</span>
+        }
+<span class="fc" id="L63">        return new Bootcamp(id, name, description, launchDate, durationWeeks, capabilityIds);</span>
+    }
+
+    private static String validateName(String name) {
+<span class="pc bpc" id="L67" title="1 of 4 branches missed.">        if (name == null || name.trim().isEmpty()) {</span>
+<span class="fc" id="L68">            throw new ValidationException(&quot;Bootcamp name is required&quot;);</span>
+        }
+
+<span class="fc" id="L71">        return name.trim();</span>
+    }
+
+    private static String validateDescription(String description) {
+<span class="pc bpc" id="L75" title="1 of 4 branches missed.">        if (description == null || description.trim().isEmpty()) {</span>
+<span class="fc" id="L76">            throw new ValidationException(&quot;Bootcamp description is required&quot;);</span>
+        }
+
+<span class="fc" id="L79">        return description.trim();</span>
+    }
+
+    private static LocalDate validateLaunchDate(LocalDate launchDate) {
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        if (launchDate == null) {</span>
+<span class="fc" id="L84">            throw new ValidationException(&quot;Bootcamp launchDate is required&quot;);</span>
+        }
+<span class="fc" id="L86">        return launchDate;</span>
+    }
+
+    private static Integer validateDurationWeeks(Integer durationWeeks) {
+<span class="pc bpc" id="L90" title="1 of 4 branches missed.">        if (durationWeeks == null || durationWeeks &lt;= 0) {</span>
+<span class="fc" id="L91">            throw new ValidationException(&quot;Bootcamp durationWeeks must be greater than 0&quot;);</span>
+        }
+<span class="fc" id="L93">        return durationWeeks;</span>
+    }
+
+    private static List&lt;Long&gt; validateCapabilityIds(List&lt;Long&gt; capabilityIds) {
+<span class="pc bpc" id="L97" title="1 of 2 branches missed.">        if (capabilityIds == null) {</span>
+<span class="nc" id="L98">            throw new ValidationException(&quot;Bootcamp capabilityIds are required&quot;);</span>
+        }
+
+<span class="fc" id="L101">        List&lt;Long&gt; values = new ArrayList&lt;&gt;(capabilityIds);</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        if (values.isEmpty()) {</span>
+<span class="fc" id="L103">            throw new ValidationException(&quot;Bootcamp must have at least 1 capability&quot;);</span>
+        }
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (values.size() &gt; MAX_CAPABILITIES) {</span>
+<span class="fc" id="L106">            throw new ValidationException(&quot;Bootcamp supports at most 4 capabilities&quot;);</span>
+        }
+<span class="pc bpc" id="L108" title="3 of 6 branches missed.">        if (values.stream().anyMatch(id -&gt; id == null || id &lt;= 0)) { // Convierte `values` en `stream()`, evalua cada elemento con la lambda `id -&gt; ...` y retorna `true` si algun id es nulo o menor o igual a cero.</span>
+<span class="nc" id="L109">            throw new ValidationException(&quot;Bootcamp capabilityIds contain invalid ids&quot;);</span>
+        }
+
+<span class="fc" id="L112">        Set&lt;Long&gt; unique = new LinkedHashSet&lt;&gt;(values); // Crea un `LinkedHashSet` a partir de la lista para eliminar repetidos conservando el orden de insercion.</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        if (unique.size() != values.size()) { // Compara el tamaño del set con el tamaño de la lista original para detectar elementos repetidos.</span>
+<span class="fc" id="L114">            throw new ValidationException(&quot;Bootcamp capabilityIds cannot be repeated&quot;);</span>
+        }
+
+<span class="fc" id="L117">        return List.copyOf(values); // Retorna una copia inmodificable de la lista validada usando `List.copyOf(...)`.</span>
+    }
+
+    public String normalizedName() {
+<span class="fc" id="L121">        return name.trim().toLowerCase(Locale.ROOT);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

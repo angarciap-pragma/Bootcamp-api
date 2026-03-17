@@ -1,17 +1,19 @@
 package com.onclass.bootcamp.infrastructure.config;
 
-import com.onclass.bootcamp.domain.usecase.CreateBootcampUseCase;
-import com.onclass.bootcamp.domain.usecase.DeleteBootcampUseCase;
-import com.onclass.bootcamp.domain.usecase.ListBootcampsUseCase;
-import com.onclass.bootcamp.domain.port.BootcampRepositoryPort;
-import com.onclass.bootcamp.domain.port.BootcampReportCommandPort;
-import com.onclass.bootcamp.domain.port.CapabilityCommandPort;
-import com.onclass.bootcamp.domain.port.CapabilityQueryPort;
 import com.onclass.bootcamp.application.service.CreateBootcampService;
 import com.onclass.bootcamp.application.service.DeleteBootcampService;
 import com.onclass.bootcamp.application.service.ListBootcampsService;
+import com.onclass.bootcamp.domain.port.BootcampReportCommandPort;
+import com.onclass.bootcamp.domain.port.BootcampRepositoryPort;
+import com.onclass.bootcamp.domain.port.CapabilityCommandPort;
+import com.onclass.bootcamp.domain.port.CapabilityQueryPort;
+import com.onclass.bootcamp.domain.usecase.CreateBootcampUseCase;
+import com.onclass.bootcamp.domain.usecase.DeleteBootcampUseCase;
+import com.onclass.bootcamp.domain.usecase.ListBootcampsUseCase;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.ReactiveTransactionManager;
+import org.springframework.transaction.reactive.TransactionalOperator;
 
 // Declara beans necesarios para armar el caso de uso en tiempo de ejecucion.
 @Configuration
@@ -24,7 +26,6 @@ public class UseCaseConfig {
             CapabilityQueryPort capabilityQueryPort,
             BootcampReportCommandPort bootcampReportCommandPort
     ) {
-        // Retorna una instancia del caso de uso principal.
         return new CreateBootcampService(bootcampRepositoryPort, capabilityQueryPort, bootcampReportCommandPort);
     }
 
@@ -34,15 +35,20 @@ public class UseCaseConfig {
             BootcampRepositoryPort bootcampRepositoryPort,
             CapabilityQueryPort capabilityQueryPort
     ) {
-        // Inyecta puerto de persistencia + puerto de consulta remota de capacidades.
         return new ListBootcampsService(bootcampRepositoryPort, capabilityQueryPort);
     }
 
     @Bean
     public DeleteBootcampUseCase deleteBootcampUseCase(
             BootcampRepositoryPort bootcampRepositoryPort,
-            CapabilityCommandPort capabilityCommandPort
+            CapabilityCommandPort capabilityCommandPort,
+            TransactionalOperator transactionalOperator
     ) {
-        return new DeleteBootcampService(bootcampRepositoryPort, capabilityCommandPort);
+        return new DeleteBootcampService(bootcampRepositoryPort, capabilityCommandPort, transactionalOperator);
+    }
+
+    @Bean
+    public TransactionalOperator transactionalOperator(ReactiveTransactionManager transactionManager) {
+        return TransactionalOperator.create(transactionManager);
     }
 }

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReportCommandAdapter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">bootcamp-api</a> &gt; <a href="index.source.html" class="el_package">com.onclass.bootcamp.infrastructure.output.webclient</a> &gt; <span class="el_source">ReportCommandAdapter.java</span></div><h1>ReportCommandAdapter.java</h1><pre class="source lang-java linenums">package com.onclass.bootcamp.infrastructure.output.webclient;
+
+import com.onclass.bootcamp.domain.model.Bootcamp;
+import com.onclass.bootcamp.domain.model.CapabilityItem;
+import com.onclass.bootcamp.domain.model.TechnologyItem;
+import com.onclass.bootcamp.domain.port.BootcampReportCommandPort;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+
+import java.time.LocalDate;
+import java.util.List;
+
+@Component
+<span class="fc" id="L18">@Slf4j</span>
+@RequiredArgsConstructor
+public class ReportCommandAdapter implements BootcampReportCommandPort {
+
+    private final WebClient.Builder webClientBuilder;
+
+    @Value(&quot;${report.api.base-url:http://localhost:8084}&quot;)
+    private String reportApiBaseUrl;
+
+    @Override
+    public Mono&lt;Void&gt; publishBootcampCreated(Bootcamp bootcamp, List&lt;CapabilityItem&gt; capabilities) {
+        // Construimos snapshot HU8: en creacion no hay inscritos, por eso participants va vacio.
+<span class="nc" id="L30">        RegisterBootcampReportRequest request = new RegisterBootcampReportRequest(</span>
+<span class="nc" id="L31">                bootcamp.getId(),</span>
+<span class="nc" id="L32">                bootcamp.getName(),</span>
+<span class="nc" id="L33">                bootcamp.getLaunchDate(),</span>
+<span class="nc" id="L34">                bootcamp.getDurationWeeks(),</span>
+<span class="nc" id="L35">                List.of(),</span>
+<span class="nc" id="L36">                mapCapabilities(capabilities)</span>
+        );
+
+<span class="nc" id="L39">        log.debug(&quot;Publishing HU8 report snapshot to report-api. bootcampId={}&quot;, bootcamp.getId());</span>
+<span class="nc" id="L40">        WebClient webClient = webClientBuilder.baseUrl(reportApiBaseUrl).build();</span>
+
+<span class="nc" id="L42">        return webClient.post()</span>
+<span class="nc" id="L43">                .uri(&quot;/api/v1/reports/bootcamps&quot;)</span>
+<span class="nc" id="L44">                .bodyValue(request)</span>
+<span class="nc" id="L45">                .retrieve()</span>
+<span class="nc" id="L46">                .toBodilessEntity()</span>
+<span class="nc" id="L47">                .doOnNext(response -&gt; log.info(</span>
+                        &quot;HU8 report accepted by report-api for bootcampId={} status={}&quot;,
+<span class="nc" id="L49">                        bootcamp.getId(),</span>
+<span class="nc" id="L50">                        response.getStatusCode()</span>
+                ))
+<span class="nc" id="L52">                .then();</span>
+    }
+
+    private List&lt;CapabilityRequest&gt; mapCapabilities(List&lt;CapabilityItem&gt; capabilities) {
+<span class="nc bnc" id="L56" title="All 4 branches missed.">        if (capabilities == null || capabilities.isEmpty()) {</span>
+<span class="nc" id="L57">            return List.of();</span>
+        }
+
+<span class="nc" id="L60">        return capabilities.stream()</span>
+<span class="nc" id="L61">                .map(capability -&gt; new CapabilityRequest(</span>
+<span class="nc" id="L62">                        capability.id(),</span>
+<span class="nc" id="L63">                        capability.name(),</span>
+<span class="nc" id="L64">                        mapTechnologies(capability.technologies())</span>
+                ))
+<span class="nc" id="L66">                .toList();</span>
+    }
+
+    private List&lt;TechnologyRequest&gt; mapTechnologies(List&lt;TechnologyItem&gt; technologies) {
+<span class="nc bnc" id="L70" title="All 4 branches missed.">        if (technologies == null || technologies.isEmpty()) {</span>
+<span class="nc" id="L71">            return List.of();</span>
+        }
+
+<span class="nc" id="L74">        return technologies.stream()</span>
+<span class="nc" id="L75">                .map(technology -&gt; new TechnologyRequest(technology.id(), technology.name()))</span>
+<span class="nc" id="L76">                .toList();</span>
+    }
+
+<span class="nc" id="L79">    private record RegisterBootcampReportRequest(</span>
+            Long bootcampId,
+            String bootcampName,
+            LocalDate launchDate,
+            Integer durationWeeks,
+            List&lt;ParticipantRequest&gt; participants,
+            List&lt;CapabilityRequest&gt; capabilities
+    ) {
+    }
+
+<span class="nc" id="L89">    private record ParticipantRequest(Long id, String name, String email) {</span>
+    }
+
+<span class="nc" id="L92">    private record CapabilityRequest(Long id, String name, List&lt;TechnologyRequest&gt; technologies) {</span>
+    }
+
+<span class="nc" id="L95">    private record TechnologyRequest(Long id, String name) {</span>
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -3,7 +3,6 @@
   <component name="ProjectModuleManager">
     <modules>
       <module fileurl="file://$PROJECT_DIR$/.idea/modules/bootcamp-api.main.iml" filepath="$PROJECT_DIR$/.idea/modules/bootcamp-api.main.iml" />
-      <module fileurl="file://$PROJECT_DIR$/.idea/modules/bootcamp-api.test.iml" filepath="$PROJECT_DIR$/.idea/modules/bootcamp-api.test.iml" />
     </modules>
   </component>
 </project>

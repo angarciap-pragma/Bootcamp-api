@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.onclass.bootcamp.domain.model.BootcampTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-03-09T22:01:45.925Z" hostname="ANDREA-GARCIA" time="0.02">
+<testsuite name="com.onclass.bootcamp.domain.model.BootcampTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-03-16T18:33:50.515Z" hostname="ANDREA-GARCIA" time="0.103">
   <properties/>
-  <testcase name="createShouldFailWhenDescriptionIsBlank()" classname="com.onclass.bootcamp.domain.model.BootcampTest" time="0.009"/>
-  <testcase name="createShouldTrimValues()" classname="com.onclass.bootcamp.domain.model.BootcampTest" time="0.001"/>
+  <testcase name="createShouldFailWhenDescriptionIsBlank()" classname="com.onclass.bootcamp.domain.model.BootcampTest" time="0.048"/>
+  <testcase name="createShouldTrimValues()" classname="com.onclass.bootcamp.domain.model.BootcampTest" time="0.003"/>
   <testcase name="createShouldFailWhenNameIsBlank()" classname="com.onclass.bootcamp.domain.model.BootcampTest" time="0.001"/>
-  <testcase name="createShouldFailWhenCapabilitiesAreRepeated()" classname="com.onclass.bootcamp.domain.model.BootcampTest" time="0.002"/>
-  <testcase name="createShouldFailWhenCapabilitiesAreEmpty()" classname="com.onclass.bootcamp.domain.model.BootcampTest" time="0.001"/>
+  <testcase name="createShouldFailWhenCapabilitiesAreRepeated()" classname="com.onclass.bootcamp.domain.model.BootcampTest" time="0.001"/>
+  <testcase name="createShouldFailWhenCapabilitiesAreEmpty()" classname="com.onclass.bootcamp.domain.model.BootcampTest" time="0.003"/>
   <testcase name="createShouldFailWhenLaunchDateIsNull()" classname="com.onclass.bootcamp.domain.model.BootcampTest" time="0.001"/>
   <testcase name="createShouldFailWhenDurationIsInvalid()" classname="com.onclass.bootcamp.domain.model.BootcampTest" time="0.001"/>
   <testcase name="createShouldFailWhenCapabilitiesAreMoreThanFour()" classname="com.onclass.bootcamp.domain.model.BootcampTest" time="0.001"/>

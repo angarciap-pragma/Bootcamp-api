@@ -5,7 +5,6 @@ import com.onclass.bootcamp.domain.model.Bootcamp;
 import com.onclass.bootcamp.domain.model.BootcampListItem;
 import com.onclass.bootcamp.domain.model.BootcampPage;
 import com.onclass.bootcamp.domain.model.CapabilityItem;
-import com.onclass.bootcamp.domain.model.TechnologyItem;
 import com.onclass.bootcamp.domain.port.BootcampRepositoryPort;
 import com.onclass.bootcamp.domain.port.CapabilityQueryPort;
 import com.onclass.bootcamp.domain.usecase.ListBootcampsUseCase;
@@ -13,12 +12,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Implementa el caso de uso de listado paginado y enriquecido de bootcamps.
+ */
 @Slf4j
 @RequiredArgsConstructor
 public class ListBootcampsService implements ListBootcampsUseCase {
@@ -48,49 +49,54 @@ public class ListBootcampsService implements ListBootcampsUseCase {
         log.debug("HU5 listBootcamps normalized params: page={}, size={}, sortBy={}, direction={}",
                 page, size, normalizedSortBy, normalizedDirection);
 
-        // findAll() devuelve un Flux<Bootcamp> (flujo de varios elementos reactivos).
-        return bootcampRepositoryPort.findAll()
-                // collectList() acumula el Flux completo en una lista y retorna Mono<List<Bootcamp>>.
+        // La pagina ya llega ordenada desde persistencia para evitar cargar todo en memoria.
+        return bootcampRepositoryPort.findPage(page, size, normalizedSortBy, normalizedDirection)
                 .collectList()
-                // flatMap permite encadenar otra operacion reactiva que tambien retorna Mono.
-                .flatMap(allBootcamps -> {
-                    log.debug("Bootcamps recuperados desde BD: {}", allBootcamps.size());
-                    // Ordenamos en memoria segun el criterio solicitado.
-                    List<Bootcamp> ordered = sortBootcamps(allBootcamps, normalizedSortBy, normalizedDirection);
-                    // Calculamos inicio de la pagina con proteccion de limites.
-                    int fromIndex = Math.min(page * size, ordered.size());
-                    // Calculamos fin de la pagina con proteccion de limites.
-                    int toIndex = Math.min(fromIndex + size, ordered.size());
-                    // Obtenemos solo el tramo que corresponde a la pagina pedida.
-                    List<Bootcamp> pageContent = ordered.subList(fromIndex, toIndex);
+                .zipWith(bootcampRepositoryPort.count())
+                .flatMap(tuple -> buildPage(
+                        tuple.getT1(),
+                        page,
+                        size,
+                        tuple.getT2().intValue(),
+                        normalizedSortBy,
+                        normalizedDirection
+                ))
+                .doOnSuccess(pageResponse -> log.info(
+                        "HU5 completada: totalElements={}, totalPages={}, pageSize={}",
+                        pageResponse.totalElements(), pageResponse.totalPages(), pageResponse.content().size()));
+    }
 
-                    // Extraemos todos los ids de capacidades de la pagina.
-                    List<Long> capabilityIds = pageContent.stream()
-                            // flatMap aplana listas: de List<List<Long>> a Stream<Long>.
-                            .flatMap(bootcamp -> bootcamp.getCapabilityIds().stream())
-                            // distinct evita consultar dos veces la misma capacidad.
-                            .distinct()
-                            .toList();
-                    log.debug("Capability ids to resolve from capability-api: {}", capabilityIds);
+    private Mono<BootcampPage> buildPage(
+            List<Bootcamp> pageContent,
+            int page,
+            int size,
+            int totalElements,
+            String sortBy,
+            String direction
+    ) {
+        log.debug("Bootcamps recuperados para la pagina solicitada: {}", pageContent.size());
 
-                    // Consultamos capability-api para resolver nombre de capacidad y tecnologias.
-                    return capabilityQueryPort.findByIds(capabilityIds)
-                            // Si no llega nada, usamos lista vacia para no romper la respuesta.
-                            .defaultIfEmpty(List.of())
-                            // map transforma el resultado a la estructura final BootcampPage.
-                            .map(capabilities -> toPage(
-                                    pageContent,
-                                    page,
-                                    size,
-                                    ordered.size(),
-                                    normalizedSortBy,
-                                    normalizedDirection,
-                                    capabilities
-                            ))
-                            .doOnSuccess(pageResponse -> log.info(
-                                    "HU5 completada: totalElements={}, totalPages={}, pageSize={}",
-                                    pageResponse.totalElements(), pageResponse.totalPages(), pageResponse.content().size()));
-                });
+        if (pageContent.isEmpty()) {
+            return Mono.just(toPage(pageContent, page, size, totalElements, sortBy, direction, List.of()));
+        }
+
+        List<Long> capabilityIds = pageContent.stream()
+                .flatMap(bootcamp -> bootcamp.getCapabilityIds().stream())
+                .distinct()
+                .toList();
+        log.debug("Capability ids to resolve from capability-api: {}", capabilityIds);
+
+        return capabilityQueryPort.findByIds(capabilityIds)
+                .defaultIfEmpty(List.of())
+                .map(capabilities -> toPage(
+                        pageContent,
+                        page,
+                        size,
+                        totalElements,
+                        sortBy,
+                        direction,
+                        capabilities
+                ));
     }
 
     private BootcampPage toPage(
@@ -168,29 +174,5 @@ public class ListBootcampsService implements ListBootcampsUseCase {
             throw new ValidationException("Direction must be 'asc' or 'desc'");
         }
         return value;
-    }
-
-    private List<Bootcamp> sortBootcamps(List<Bootcamp> bootcamps, String sortBy, String direction) {
-        // Definimos el comparador base segun criterio solicitado.
-        Comparator<Bootcamp> comparator;
-        if (SORT_BY_CAPABILITY_COUNT.equals(sortBy)) {
-            // Primero por cantidad de capacidades.
-            comparator = Comparator.comparingInt((Bootcamp bootcamp) -> bootcamp.getCapabilityIds().size())
-                    // Empate: ordenar por nombre para estabilidad.
-                    .thenComparing(Bootcamp::getName, String.CASE_INSENSITIVE_ORDER);
-        } else {
-            // Orden por nombre, ignorando mayusculas/minusculas.
-            comparator = Comparator.comparing(Bootcamp::getName, String.CASE_INSENSITIVE_ORDER);
-        }
-
-        // Si direction es desc invertimos el comparador.
-        if (SORT_DESC.equals(direction)) {
-            comparator = comparator.reversed();
-        }
-
-        // Devolvemos nueva lista ordenada.
-        return bootcamps.stream()
-                .sorted(comparator)
-                .toList();
     }
 }

@@ -3,7 +3,9 @@ package com.onclass.bootcamp.domain.model;
 import java.time.LocalDate;
 import java.util.List;
 
-// Representa un bootcamp en el listado HU5.
+/**
+ * Representa un bootcamp dentro de la respuesta paginada del listado.
+ */
 public record BootcampListItem(
         Long id,
         String name,

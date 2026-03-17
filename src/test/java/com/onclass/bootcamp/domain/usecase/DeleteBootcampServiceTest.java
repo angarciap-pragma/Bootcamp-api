@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -18,7 +19,9 @@ import reactor.test.StepVerifier;
 import java.time.LocalDate;
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -31,11 +34,16 @@ class DeleteBootcampServiceTest {
     @Mock
     private CapabilityCommandPort capabilityCommandPort;
 
+    @Mock
+    private TransactionalOperator transactionalOperator;
+
     private DeleteBootcampService deleteBootcampService;
 
     @BeforeEach
     void setUp() {
-        deleteBootcampService = new DeleteBootcampService(bootcampRepositoryPort, capabilityCommandPort);
+        lenient().when(transactionalOperator.transactional(any(Mono.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        deleteBootcampService = new DeleteBootcampService(bootcampRepositoryPort, capabilityCommandPort, transactionalOperator);
     }
 
     @Test

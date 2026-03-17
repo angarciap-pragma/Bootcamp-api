@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BootcampHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">bootcamp-api</a> &gt; <a href="index.source.html" class="el_package">com.onclass.bootcamp.infrastructure.input.rest.handler</a> &gt; <span class="el_source">BootcampHandler.java</span></div><h1>BootcampHandler.java</h1><pre class="source lang-java linenums">package com.onclass.bootcamp.infrastructure.input.rest.handler;
+
+import com.onclass.bootcamp.domain.usecase.CreateBootcampUseCase;
+import com.onclass.bootcamp.domain.usecase.DeleteBootcampUseCase;
+import com.onclass.bootcamp.domain.usecase.ListBootcampsUseCase;
+import com.onclass.bootcamp.domain.exception.ValidationException;
+import com.onclass.bootcamp.infrastructure.input.rest.dto.request.CreateBootcampRequest;
+import com.onclass.bootcamp.infrastructure.input.rest.mapper.BootcampRestMapper;
+import jakarta.validation.Validator;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.server.ServerRequest;
+import org.springframework.web.reactive.function.server.ServerResponse;
+import reactor.core.publisher.Mono;
+
+import java.util.stream.Collectors;
+
+/**
+ * Gestiona las peticiones HTTP reactivas del modulo de bootcamps.
+ */
+@Component
+<span class="fc" id="L24">@Slf4j</span>
+@RequiredArgsConstructor
+public class BootcampHandler {
+
+    private final CreateBootcampUseCase createBootcampUseCase;
+    private final DeleteBootcampUseCase deleteBootcampUseCase;
+    private final ListBootcampsUseCase listBootcampsUseCase;
+    private final BootcampRestMapper bootcampRestMapper;
+    private final Validator validator;
+
+    // Registra un nuevo bootcamp aplicando validaciones de entrada y dominio.
+    public Mono&lt;ServerResponse&gt; createBootcamp(ServerRequest request) {
+<span class="fc" id="L36">        log.info(&quot;HTTP POST {} - starting bootcamp creation&quot;, request.path());</span>
+<span class="fc" id="L37">        return request.bodyToMono(CreateBootcampRequest.class)</span>
+<span class="fc" id="L38">                .switchIfEmpty(Mono.error(new ValidationException(&quot;Bootcamp payload is required&quot;)))//ejecuta si el flujo esta vacio</span>
+<span class="fc" id="L39">                .doOnNext(this::validateRequest)</span>
+<span class="fc" id="L40">                .doOnNext(validRequest -&gt; log.info(&quot;Creating bootcamp with name='{}'&quot;, validRequest.name()))//efecto secundario</span>
+<span class="fc" id="L41">                .map(bootcampRestMapper::toDomain)//mapea objects</span>
+<span class="fc" id="L42">                .flatMap(createBootcampUseCase::createBootcamp)//usa Mono</span>
+<span class="fc" id="L43">                .map(bootcampRestMapper::toResponse)</span>
+<span class="fc" id="L44">                .doOnNext(response -&gt; log.info(&quot;Bootcamp created successfully with id={}&quot;, response.id()))</span>
+<span class="fc" id="L45">                .doOnError(error -&gt; log.error(&quot;Error creating bootcamp: {}&quot;, error.getMessage()))</span>
+<span class="fc" id="L46">                .flatMap(response -&gt; ServerResponse.status(201)</span>
+<span class="fc" id="L47">                        .contentType(MediaType.APPLICATION_JSON)</span>
+<span class="fc" id="L48">                        .bodyValue(response));</span>
+    }
+
+    // Lista bootcamps con paginacion y orden para HU5.
+    public Mono&lt;ServerResponse&gt; listBootcamps(ServerRequest request) {
+<span class="fc" id="L53">        int page = parseIntegerQueryParam(request, &quot;page&quot;, 0);// Leemos &quot;page&quot; desde query param; si no viene usamos 0.</span>
+<span class="fc" id="L54">        int size = parseIntegerQueryParam(request, &quot;size&quot;, 10);// Leemos &quot;size&quot; desde query param; si no viene usamos 10.</span>
+<span class="fc" id="L55">        String sortBy = request.queryParam(&quot;sortBy&quot;).orElse(&quot;name&quot;);// Leemos &quot;sortBy&quot;; por defecto ordenamos por nombre.</span>
+<span class="fc" id="L56">        String direction = request.queryParam(&quot;direction&quot;).orElse(&quot;asc&quot;);// Leemos &quot;direction&quot;; por defecto ascendente.</span>
+<span class="fc" id="L57">        log.info(&quot;HTTP GET {} - listBootcamps page={}, size={}, sortBy={}, direction={}&quot;, request.path(), page, size, sortBy, direction);</span>
+
+<span class="fc" id="L59">        return listBootcampsUseCase.listBootcamps(page, size, sortBy, direction)// Ejecutamos caso de uso reactivo y respondemos 200 con JSON.</span>
+<span class="fc" id="L60">                .doOnNext(response -&gt; log.info(</span>
+                        &quot;Bootcamp page generated: totalElements={}, totalPages={}, contentSize={}&quot;,
+<span class="fc" id="L62">                        response.totalElements(), response.totalPages(), response.content().size()))</span>
+<span class="pc" id="L63">                .doOnError(error -&gt; log.error(&quot;Error listing bootcamps: {}&quot;, error.getMessage()))</span>
+<span class="fc" id="L64">                .flatMap(response -&gt; ServerResponse.ok()</span>
+<span class="fc" id="L65">                        .contentType(MediaType.APPLICATION_JSON)</span>
+<span class="fc" id="L66">                        .bodyValue(response));</span>
+    }
+
+    // Elimina un bootcamp por id.
+    public Mono&lt;ServerResponse&gt; deleteBootcampById(ServerRequest request) {
+<span class="nc" id="L71">        Long bootcampId = parseLongPathVariable(request, &quot;id&quot;);</span>
+<span class="nc" id="L72">        log.info(&quot;HTTP DELETE {} - deleting bootcamp by id={}&quot;, request.path(), bootcampId);</span>
+<span class="nc" id="L73">        return deleteBootcampUseCase.deleteById(bootcampId)</span>
+<span class="nc" id="L74">                .doOnSuccess(unused -&gt; log.info(&quot;Bootcamp deletion completed id={}&quot;, bootcampId))</span>
+<span class="nc" id="L75">                .doOnError(error -&gt; log.error(&quot;Error deleting bootcamp by id={}: {}&quot;, bootcampId, error.getMessage()))</span>
+<span class="nc" id="L76">                .then(ServerResponse.noContent().build());</span>
+    }
+
+    // Convierte query params numericos de texto a int con validacion.
+    private int parseIntegerQueryParam(ServerRequest request, String paramName, int defaultValue) {
+        // Tomamos valor del query param; si no existe usamos valor por defecto.
+<span class="fc" id="L82">        String rawValue = request.queryParam(paramName).orElse(String.valueOf(defaultValue));</span>
+        try {
+            // Intentamos parsear el texto a numero entero.
+<span class="fc" id="L85">            return Integer.parseInt(rawValue);</span>
+<span class="nc" id="L86">        } catch (NumberFormatException exception) {</span>
+            // Si falla el parseo, devolvemos error de validacion 400.
+<span class="nc" id="L88">            throw new ValidationException(&quot;Query param '&quot; + paramName + &quot;' must be numeric&quot;);</span>
+        }
+    }
+
+    private Long parseLongPathVariable(ServerRequest request, String paramName) {
+<span class="nc" id="L93">        String rawValue = request.pathVariable(paramName);</span>
+        try {
+<span class="nc" id="L95">            return Long.parseLong(rawValue);</span>
+<span class="nc" id="L96">        } catch (NumberFormatException exception) {</span>
+<span class="nc" id="L97">            throw new ValidationException(&quot;Path variable '&quot; + paramName + &quot;' must be numeric&quot;);</span>
+        }
+    }
+
+    private void validateRequest(CreateBootcampRequest request) {
+<span class="fc" id="L102">        var violations = validator.validate(request);</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (!violations.isEmpty()) {</span>
+<span class="fc" id="L104">            String message = violations.stream()</span>
+<span class="fc" id="L105">                    .map(violation -&gt; violation.getMessage())</span>
+<span class="fc" id="L106">                    .sorted()</span>
+<span class="fc" id="L107">                    .collect(Collectors.joining(&quot;, &quot;));</span>
+<span class="fc" id="L108">            throw new ValidationException(message);</span>
+        }
+<span class="fc" id="L110">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

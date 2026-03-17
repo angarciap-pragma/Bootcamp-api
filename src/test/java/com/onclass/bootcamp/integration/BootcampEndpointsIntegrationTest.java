@@ -14,6 +14,7 @@ import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWeb
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
@@ -28,6 +29,7 @@ import static org.mockito.Mockito.when;
 // Pruebas de integracion HTTP para validar endpoints reales con WebFlux.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureWebTestClient
+@ActiveProfiles("test")
 class BootcampEndpointsIntegrationTest {
 
     @Autowired
@@ -141,5 +143,4 @@ class BootcampEndpointsIntegrationTest {
                 .jsonPath("$.content[0].name").isEqualTo("Backend Java Bootcamp")
                 .jsonPath("$.content[0].capabilities[0].name").isEqualTo("Backend Developer");
     }
-
 }

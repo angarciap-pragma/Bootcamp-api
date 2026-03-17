@@ -1,13 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.onclass.bootcamp.domain.usecase.CreateBootcampServiceTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-03-09T22:01:45.959Z" hostname="ANDREA-GARCIA" time="0.267">
+<testsuite name="com.onclass.bootcamp.domain.usecase.CreateBootcampServiceTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-03-16T18:33:50.651Z" hostname="ANDREA-GARCIA" time="3.134">
   <properties/>
-  <testcase name="createBootcampShouldFailWhenIdIsProvided()" classname="com.onclass.bootcamp.domain.usecase.CreateBootcampServiceTest" time="0.243"/>
-  <testcase name="createBootcampShouldSaveWhenNameIsAvailable()" classname="com.onclass.bootcamp.domain.usecase.CreateBootcampServiceTest" time="0.011"/>
-  <testcase name="createBootcampShouldFailWhenPayloadIsNull()" classname="com.onclass.bootcamp.domain.usecase.CreateBootcampServiceTest" time="0.006"/>
-  <testcase name="createBootcampShouldFailWhenNameAlreadyExists()" classname="com.onclass.bootcamp.domain.usecase.CreateBootcampServiceTest" time="0.004"/>
-  <system-out><![CDATA[2026-03-09T17:01:46.212-05:00  INFO 20444 --- [bootcamp-api] [    Test worker] c.o.b.a.service.CreateBootcampService    : HU8 report publication completed for bootcampId=1
-2026-03-09T17:01:46.212-05:00  INFO 20444 --- [bootcamp-api] [    Test worker] c.o.b.a.service.CreateBootcampService    : Bootcamp persisted from application layer with id=1
-2026-03-09T17:01:46.225-05:00  WARN 20444 --- [bootcamp-api] [    Test worker] c.o.b.a.service.CreateBootcampService    : Business conflict: duplicated bootcamp name 'Bootcamp Java'
+  <testcase name="createBootcampShouldFailWhenAnyCapabilityDoesNotExist()" classname="com.onclass.bootcamp.domain.usecase.CreateBootcampServiceTest" time="2.985"/>
+  <testcase name="createBootcampShouldFailWhenIdIsProvided()" classname="com.onclass.bootcamp.domain.usecase.CreateBootcampServiceTest" time="0.018"/>
+  <testcase name="createBootcampShouldSaveWhenNameIsAvailable()" classname="com.onclass.bootcamp.domain.usecase.CreateBootcampServiceTest" time="0.098"/>
+  <testcase name="createBootcampShouldFailWhenPayloadIsNull()" classname="com.onclass.bootcamp.domain.usecase.CreateBootcampServiceTest" time="0.009"/>
+  <testcase name="createBootcampShouldFailWhenNameAlreadyExists()" classname="com.onclass.bootcamp.domain.usecase.CreateBootcampServiceTest" time="0.011"/>
+  <system-out><![CDATA[13:33:53.720 [Test worker] INFO com.onclass.bootcamp.application.service.CreateBootcampService -- HU8 report publication completed for bootcampId=1
+13:33:53.734 [Test worker] INFO com.onclass.bootcamp.application.service.CreateBootcampService -- Bootcamp persisted successfully with name=Bootcamp Java
+13:33:53.784 [Test worker] WARN com.onclass.bootcamp.application.service.CreateBootcampService -- Duplicated bootcamp name 'Bootcamp Java'
 ]]></system-out>
-  <system-err><![CDATA[]]></system-err>
+  <system-err><![CDATA[Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build what is described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org/mockito/Mockito.html#0.3
+WARNING: A Java agent has been loaded dynamically (C:\Users\andrea.garcia_pragma\.gradle\caches\modules-2\files-2.1\net.bytebuddy\byte-buddy-agent\1.15.11\a38b16385e867f59a641330f0362ebe742788ed8\byte-buddy-agent-1.15.11.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+]]></system-err>
 </testsuite>

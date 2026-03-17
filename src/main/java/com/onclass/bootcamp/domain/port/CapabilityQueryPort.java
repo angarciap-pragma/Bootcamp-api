@@ -7,6 +7,6 @@ import java.util.List;
 
 public interface CapabilityQueryPort {
 
-    // Consulta capacidades con sus tecnologias a partir de una lista de ids.
+    // Consulta capacidades con sus tecnologias a partir de una lista de ids.  Hu8 report
     Mono<List<CapabilityItem>> findByIds(List<Long> ids);
 }

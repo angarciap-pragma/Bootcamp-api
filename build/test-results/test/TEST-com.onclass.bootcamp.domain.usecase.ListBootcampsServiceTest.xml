@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.onclass.bootcamp.domain.usecase.ListBootcampsServiceTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-03-09T22:01:46.289Z" hostname="ANDREA-GARCIA" time="0.012">
+<testsuite name="com.onclass.bootcamp.domain.usecase.ListBootcampsServiceTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-03-16T18:33:54.072Z" hostname="ANDREA-GARCIA" time="0.053">
   <properties/>
-  <testcase name="listBootcampsShouldFailWhenSortByIsInvalid()" classname="com.onclass.bootcamp.domain.usecase.ListBootcampsServiceTest" time="0.003"/>
-  <testcase name="listBootcampsShouldReturnPagedAndSortedByNameAsc()" classname="com.onclass.bootcamp.domain.usecase.ListBootcampsServiceTest" time="0.008"/>
-  <system-out><![CDATA[2026-03-09T17:01:46.300-05:00  INFO 20444 --- [bootcamp-api] [    Test worker] c.o.b.a.service.ListBootcampsService     : HU5 completada: totalElements=2, totalPages=1, pageSize=2
+  <testcase name="listBootcampsShouldReturnPagedAndSortedByCapabilityCountDesc()" classname="com.onclass.bootcamp.domain.usecase.ListBootcampsServiceTest" time="0.03"/>
+  <testcase name="listBootcampsShouldFailWhenSortByIsInvalid()" classname="com.onclass.bootcamp.domain.usecase.ListBootcampsServiceTest" time="0.002"/>
+  <testcase name="listBootcampsShouldReturnPagedAndSortedByNameAsc()" classname="com.onclass.bootcamp.domain.usecase.ListBootcampsServiceTest" time="0.006"/>
+  <testcase name="listBootcampsShouldReturnEmptyPageWithoutResolvingCapabilities()" classname="com.onclass.bootcamp.domain.usecase.ListBootcampsServiceTest" time="0.007"/>
+  <testcase name="listBootcampsShouldFailWhenDirectionIsInvalid()" classname="com.onclass.bootcamp.domain.usecase.ListBootcampsServiceTest" time="0.002"/>
+  <system-out><![CDATA[13:33:54.103 [Test worker] INFO com.onclass.bootcamp.application.service.ListBootcampsService -- HU5 completada: totalElements=2, totalPages=1, pageSize=2
+13:33:54.113 [Test worker] INFO com.onclass.bootcamp.application.service.ListBootcampsService -- HU5 completada: totalElements=2, totalPages=1, pageSize=2
+13:33:54.121 [Test worker] INFO com.onclass.bootcamp.application.service.ListBootcampsService -- HU5 completada: totalElements=2, totalPages=1, pageSize=0
 ]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

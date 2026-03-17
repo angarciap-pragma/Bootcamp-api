@@ -1,18 +1,19 @@
 package com.onclass.bootcamp.application.service;
 
-import com.onclass.bootcamp.domain.usecase.CreateBootcampUseCase;
 import com.onclass.bootcamp.domain.exception.ConflictException;
 import com.onclass.bootcamp.domain.exception.ValidationException;
 import com.onclass.bootcamp.domain.model.Bootcamp;
-import com.onclass.bootcamp.domain.port.BootcampRepositoryPort;
 import com.onclass.bootcamp.domain.port.BootcampReportCommandPort;
+import com.onclass.bootcamp.domain.port.BootcampRepositoryPort;
 import com.onclass.bootcamp.domain.port.CapabilityQueryPort;
+import com.onclass.bootcamp.domain.usecase.CreateBootcampUseCase;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
 
-import java.util.Locale;
-
+/**
+ * Implementa el caso de uso encargado de registrar bootcamps.
+ */
 @Slf4j
 @RequiredArgsConstructor
 public class CreateBootcampService implements CreateBootcampUseCase {
@@ -24,45 +25,30 @@ public class CreateBootcampService implements CreateBootcampUseCase {
     // Ejecuta el registro de bootcamp aplicando validaciones y unicidad.
     @Override
     public Mono<Bootcamp> createBootcamp(Bootcamp bootcamp) {
-        // Envuelve la logica para que errores de validacion sean reactivos.
-        return Mono.defer(() -> {
-            log.debug("Starting createBootcamp in application layer");
-            if (bootcamp == null) {
-                throw new ValidationException("Bootcamp payload is required");
-            }
-            // Calcula nombre normalizado para validar unicidad sin mayusculas.
-            String normalizedName = normalizeName(bootcamp.getName());
-            // Verifica que en creacion no se reciba id.
-            if (bootcamp.getId() != null) {
-                throw new ValidationException("Bootcamp id must be null for creation");
-            }
+        if (bootcamp == null) {
+            return Mono.error(new ValidationException("Bootcamp payload is required"));
+        }
+        if (bootcamp.getId() != null) {
+            return Mono.error(new ValidationException("Bootcamp id must be null for creation"));
+        }
 
-            // Valida que no exista el nombre y persiste si esta disponible.
-            return bootcampRepositoryPort.existsByNormalizedName(normalizedName)
-                    .doOnNext(exists -> log.debug("Uniqueness check for normalizedName='{}': exists={}", normalizedName, exists))
-                    // Evalua el resultado de existencia para decidir flujo.
-                    .flatMap(exists -> {
-                        // Si ya existe, retorna error de nombre duplicado.
-                        if (exists) {
-                            log.warn("Business conflict: duplicated bootcamp name '{}'", bootcamp.getName());
-                            return Mono.error(new ConflictException("Bootcamp name already exists"));
-                        }
-                        // Si no existe, guarda el nuevo bootcamp.
-                        return bootcampRepositoryPort.save(bootcamp)
-                                // Dispara HU8 en segundo plano sin bloquear el alta del bootcamp.
-                                .doOnSuccess(this::publishReportAsync)
-                                .doOnSuccess(saved -> log.info("Bootcamp persisted from application layer with id={}", saved.getId()));
-                    });
-        });
+        return bootcampRepositoryPort.existsByNormalizedName(bootcamp.normalizedName())
+                .filter(Boolean.TRUE::equals)
+                .doOnNext(exists -> log.warn("Duplicated bootcamp name '{}'", bootcamp.getName()))
+                .flatMap(exists -> Mono.<Bootcamp>error(new ConflictException("Bootcamp name already exists")))
+                .switchIfEmpty(Mono.defer(() -> capabilityQueryPort.findByIds(bootcamp.getCapabilityIds())
+                        .flatMap(capabilities -> {
+                            if (capabilities.size() != bootcamp.getCapabilityIds().size()
+                                    || capabilities.stream().anyMatch(capability -> "Unknown".equals(capability.name()))) {
+                                return Mono.error(new ValidationException("All capability ids must exist"));
+                            }
+                            return bootcampRepositoryPort.save(bootcamp)
+                                    .doOnSuccess(this::publishReportAsync)
+                                    .doOnSuccess(saved -> log.info("Bootcamp persisted successfully with name={}", saved.getName()));
+                        })));
     }
 
-    // Normaliza el nombre para aplicar unicidad sin depender de formato.
-    private String normalizeName(String name) {
-        // Convierte el nombre a minusculas usando locale estable.
-        return name.toLowerCase(Locale.ROOT);
-    }
-
-    // Publica reporte HU8 en modo fire-and-forget para no impactar la latencia de creacion.
+    // Publica el snapshot de reporte sin bloquear la respuesta principal del endpoint.
     private void publishReportAsync(Bootcamp savedBootcamp) {
         capabilityQueryPort.findByIds(savedBootcamp.getCapabilityIds())
                 .flatMap(capabilities -> bootcampReportCommandPort.publishBootcampCreated(savedBootcamp, capabilities))

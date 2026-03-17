@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 
 @Generated(
     value = "org.mapstruct.ap.MappingProcessor",
-    date = "2026-03-08T20:57:27-0500",
+    date = "2026-03-16T11:51:22-0500",
     comments = "version: 1.6.3, compiler: IncrementalProcessingEnvironment from gradle-language-java-9.3.1.jar, environment: Java 21.0.10 (Eclipse Adoptium)"
 )
 @Component
@@ -22,11 +22,11 @@ public class BootcampEntityMapperImpl implements BootcampEntityMapper {
         BootcampEntity bootcampEntity = new BootcampEntity();
 
         bootcampEntity.setId( bootcamp.getId() );
-        bootcampEntity.setName( normalizeName( bootcamp.getName() ) );
-        bootcampEntity.setDescription( normalizeName( bootcamp.getDescription() ) );
         bootcampEntity.setLaunchDate( bootcamp.getLaunchDate() );
         bootcampEntity.setDurationWeeks( bootcamp.getDurationWeeks() );
 
+        bootcampEntity.setName( bootcamp.getName() );
+        bootcampEntity.setDescription( bootcamp.getDescription() );
         bootcampEntity.setNormalizedName( normalizeName(bootcamp.getName()) );
         bootcampEntity.setCapabilityIds( serializeCapabilityIds(bootcamp.getCapabilityIds()) );
 

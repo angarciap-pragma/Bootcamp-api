@@ -6,7 +6,6 @@ import com.onclass.bootcamp.domain.usecase.ListBootcampsUseCase;
 import com.onclass.bootcamp.domain.exception.ValidationException;
 import com.onclass.bootcamp.infrastructure.input.rest.dto.request.CreateBootcampRequest;
 import com.onclass.bootcamp.infrastructure.input.rest.mapper.BootcampRestMapper;
-import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,8 +15,11 @@ import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import reactor.core.publisher.Mono;
 
-import java.util.Set;
+import java.util.stream.Collectors;
 
+/**
+ * Gestiona las peticiones HTTP reactivas del modulo de bootcamps.
+ */
 @Component
 @Slf4j
 @RequiredArgsConstructor
@@ -33,11 +35,11 @@ public class BootcampHandler {
     public Mono<ServerResponse> createBootcamp(ServerRequest request) {
         log.info("HTTP POST {} - starting bootcamp creation", request.path());
         return request.bodyToMono(CreateBootcampRequest.class)
-                .switchIfEmpty(Mono.error(new ValidationException("Bootcamp payload is required")))
-                .flatMap(this::validateRequest)
-                .doOnNext(validRequest -> log.info("Creating bootcamp with name='{}'", validRequest.name()))
-                .map(bootcampRestMapper::toDomain)
-                .flatMap(createBootcampUseCase::createBootcamp)
+                .switchIfEmpty(Mono.error(new ValidationException("Bootcamp payload is required")))//ejecuta si el flujo esta vacio
+                .doOnNext(this::validateRequest)
+                .doOnNext(validRequest -> log.info("Creating bootcamp with name='{}'", validRequest.name()))//efecto secundario
+                .map(bootcampRestMapper::toDomain)//mapea objects
+                .flatMap(createBootcampUseCase::createBootcamp)//usa Mono
                 .map(bootcampRestMapper::toResponse)
                 .doOnNext(response -> log.info("Bootcamp created successfully with id={}", response.id()))
                 .doOnError(error -> log.error("Error creating bootcamp: {}", error.getMessage()))
@@ -48,19 +50,13 @@ public class BootcampHandler {
 
     // Lista bootcamps con paginacion y orden para HU5.
     public Mono<ServerResponse> listBootcamps(ServerRequest request) {
-        // Leemos "page" desde query param; si no viene usamos 0.
-        int page = parseIntegerQueryParam(request, "page", 0);
-        // Leemos "size" desde query param; si no viene usamos 10.
-        int size = parseIntegerQueryParam(request, "size", 10);
-        // Leemos "sortBy"; por defecto ordenamos por nombre.
-        String sortBy = request.queryParam("sortBy").orElse("name");
-        // Leemos "direction"; por defecto ascendente.
-        String direction = request.queryParam("direction").orElse("asc");
-        log.info("HTTP GET {} - listBootcamps page={}, size={}, sortBy={}, direction={}",
-                request.path(), page, size, sortBy, direction);
+        int page = parseIntegerQueryParam(request, "page", 0);// Leemos "page" desde query param; si no viene usamos 0.
+        int size = parseIntegerQueryParam(request, "size", 10);// Leemos "size" desde query param; si no viene usamos 10.
+        String sortBy = request.queryParam("sortBy").orElse("name");// Leemos "sortBy"; por defecto ordenamos por nombre.
+        String direction = request.queryParam("direction").orElse("asc");// Leemos "direction"; por defecto ascendente.
+        log.info("HTTP GET {} - listBootcamps page={}, size={}, sortBy={}, direction={}", request.path(), page, size, sortBy, direction);
 
-        // Ejecutamos caso de uso reactivo y respondemos 200 con JSON.
-        return listBootcampsUseCase.listBootcamps(page, size, sortBy, direction)
+        return listBootcampsUseCase.listBootcamps(page, size, sortBy, direction)// Ejecutamos caso de uso reactivo y respondemos 200 con JSON.
                 .doOnNext(response -> log.info(
                         "Bootcamp page generated: totalElements={}, totalPages={}, contentSize={}",
                         response.totalElements(), response.totalPages(), response.content().size()))
@@ -78,16 +74,6 @@ public class BootcampHandler {
                 .doOnSuccess(unused -> log.info("Bootcamp deletion completed id={}", bootcampId))
                 .doOnError(error -> log.error("Error deleting bootcamp by id={}: {}", bootcampId, error.getMessage()))
                 .then(ServerResponse.noContent().build());
-    }
-
-    // Ejecuta validaciones de bean validation sobre el request.
-    private Mono<CreateBootcampRequest> validateRequest(CreateBootcampRequest request) {
-        Set<ConstraintViolation<CreateBootcampRequest>> violations = validator.validate(request);
-        if (violations.isEmpty()) {
-            return Mono.just(request);
-        }
-        String message = violations.iterator().next().getMessage();
-        return Mono.error(new ValidationException(message));
     }
 
     // Convierte query params numericos de texto a int con validacion.
@@ -109,6 +95,17 @@ public class BootcampHandler {
             return Long.parseLong(rawValue);
         } catch (NumberFormatException exception) {
             throw new ValidationException("Path variable '" + paramName + "' must be numeric");
+        }
+    }
+
+    private void validateRequest(CreateBootcampRequest request) {
+        var violations = validator.validate(request);
+        if (!violations.isEmpty()) {
+            String message = violations.stream()
+                    .map(violation -> violation.getMessage())
+                    .sorted()
+                    .collect(Collectors.joining(", "));
+            throw new ValidationException(message);
         }
     }
 }

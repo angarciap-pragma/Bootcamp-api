@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BootcampRepositoryAdapter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">bootcamp-api</a> &gt; <a href="index.source.html" class="el_package">com.onclass.bootcamp.infrastructure.output.mysql.adapter</a> &gt; <span class="el_source">BootcampRepositoryAdapter.java</span></div><h1>BootcampRepositoryAdapter.java</h1><pre class="source lang-java linenums">package com.onclass.bootcamp.infrastructure.output.mysql.adapter;
+
+import com.onclass.bootcamp.domain.model.Bootcamp;
+import com.onclass.bootcamp.domain.port.BootcampRepositoryPort;
+import com.onclass.bootcamp.infrastructure.output.mysql.entity.BootcampEntity;
+import com.onclass.bootcamp.infrastructure.output.mysql.mapper.BootcampEntityMapper;
+import com.onclass.bootcamp.infrastructure.output.mysql.repository.BootcampReactiveRepository;
+import io.r2dbc.spi.Row;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.stereotype.Component;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.util.Locale;
+
+// Implementa el puerto de persistencia del dominio usando MySQL reactivo.
+@Component
+<span class="fc" id="L20">@Slf4j</span>
+@RequiredArgsConstructor
+public class BootcampRepositoryAdapter implements BootcampRepositoryPort {
+
+    private static final String ORDER_BY_NAME = &quot;name&quot;;
+    private static final String ORDER_BY_CAPABILITY_COUNT = &quot;&quot;&quot;
+            CASE
+                WHEN capability_ids IS NULL OR capability_ids = '' THEN 0
+                ELSE LENGTH(capability_ids) - LENGTH(REPLACE(capability_ids, ',', '')) + 1
+            END
+            &quot;&quot;&quot;;
+
+    private final BootcampReactiveRepository bootcampReactiveRepository;
+    private final BootcampEntityMapper bootcampEntityMapper;
+    private final DatabaseClient databaseClient;
+
+    @Override
+    public Mono&lt;Boolean&gt; existsByNormalizedName(String normalizedName) {
+<span class="nc" id="L38">        log.debug(&quot;Checking bootcamp existence by normalizedName='{}'&quot;, normalizedName);</span>
+<span class="nc" id="L39">        return bootcampReactiveRepository.existsByNormalizedName(normalizedName.toLowerCase(Locale.ROOT));// Ejecuta consulta reactiva asegurando formato normalizado.</span>
+    }
+
+    @Override
+    public Mono&lt;Bootcamp&gt; save(Bootcamp bootcamp) {
+<span class="nc" id="L44">        log.debug(&quot;Persisting bootcamp with name='{}'&quot;, bootcamp);</span>
+        // Convierte el dominio a entidad para repositorio.
+<span class="nc" id="L46">        return bootcampReactiveRepository.save(bootcampEntityMapper.toEntity(bootcamp))</span>
+                // Convierte la entidad guardada de vuelta al dominio.
+<span class="nc" id="L48">                .map(bootcampEntityMapper::toDomain)</span>
+<span class="nc" id="L49">                .doOnSuccess(saved -&gt; log.info(&quot;Bootcamp persisted with id={}&quot;, saved.getId()));</span>
+    }
+
+    @Override
+    public Flux&lt;Bootcamp&gt; findAll() {
+<span class="nc" id="L54">        return bootcampReactiveRepository.findAll()</span>
+<span class="nc" id="L55">                .map(bootcampEntityMapper::toDomain);</span>
+    }
+
+    @Override
+    public Flux&lt;Bootcamp&gt; findPage(int page, int size, String sortBy, String direction) {
+<span class="nc" id="L60">        String orderByClause = resolveOrderBy(sortBy);</span>
+<span class="nc" id="L61">        String directionClause = resolveDirection(direction);</span>
+<span class="nc" id="L62">        long offset = (long) page * size;</span>
+
+<span class="nc" id="L64">        String sql = &quot;&quot;&quot;</span>
+                SELECT id, name, normalized_name, description, launch_date, duration_weeks, capability_ids
+                FROM bootcamps
+                ORDER BY %s %s, name ASC
+                LIMIT :limit OFFSET :offset
+<span class="nc" id="L69">                &quot;&quot;&quot;.formatted(orderByClause, directionClause);</span>
+
+<span class="nc" id="L71">        log.debug(</span>
+                &quot;Fetching bootcamp page page={}, size={}, sortBy='{}', direction='{}'&quot;,
+<span class="nc" id="L73">                page, size, sortBy, direction</span>
+        );
+
+<span class="nc" id="L76">        return databaseClient.sql(sql)</span>
+<span class="nc" id="L77">                .bind(&quot;limit&quot;, size)</span>
+<span class="nc" id="L78">                .bind(&quot;offset&quot;, offset)</span>
+<span class="nc" id="L79">                .map((row, metadata) -&gt; bootcampEntityMapper.toDomain(toEntity(row)))</span>
+<span class="nc" id="L80">                .all();</span>
+    }
+
+    @Override
+    public Mono&lt;Long&gt; count() {
+<span class="nc" id="L85">        return bootcampReactiveRepository.count();</span>
+    }
+
+    @Override
+    public Mono&lt;Bootcamp&gt; findById(Long id) {
+<span class="nc" id="L90">        return bootcampReactiveRepository.findById(id)</span>
+<span class="nc" id="L91">                .map(bootcampEntityMapper::toDomain);</span>
+    }
+
+    @Override
+    public Mono&lt;Void&gt; deleteById(Long id) {
+<span class="nc" id="L96">        return bootcampReactiveRepository.deleteById(id);</span>
+    }
+
+    private String resolveOrderBy(String sortBy) {
+<span class="nc bnc" id="L100" title="All 3 branches missed.">        return switch (sortBy) {</span>
+<span class="nc" id="L101">            case &quot;capabilityCount&quot; -&gt; ORDER_BY_CAPABILITY_COUNT;</span>
+<span class="nc" id="L102">            case &quot;name&quot; -&gt; ORDER_BY_NAME;</span>
+<span class="nc" id="L103">            default -&gt; throw new IllegalArgumentException(&quot;Unsupported sortBy: &quot; + sortBy);</span>
+        };
+    }
+
+    private String resolveDirection(String direction) {
+<span class="nc bnc" id="L108" title="All 3 branches missed.">        return switch (direction.toLowerCase(Locale.ROOT)) {</span>
+<span class="nc" id="L109">            case &quot;asc&quot; -&gt; &quot;ASC&quot;;</span>
+<span class="nc" id="L110">            case &quot;desc&quot; -&gt; &quot;DESC&quot;;</span>
+<span class="nc" id="L111">            default -&gt; throw new IllegalArgumentException(&quot;Unsupported direction: &quot; + direction);</span>
+        };
+    }
+
+    private BootcampEntity toEntity(Row row) {
+<span class="nc" id="L116">        BootcampEntity entity = new BootcampEntity();</span>
+<span class="nc" id="L117">        entity.setId(row.get(&quot;id&quot;, Long.class));</span>
+<span class="nc" id="L118">        entity.setName(row.get(&quot;name&quot;, String.class));</span>
+<span class="nc" id="L119">        entity.setNormalizedName(row.get(&quot;normalized_name&quot;, String.class));</span>
+<span class="nc" id="L120">        entity.setDescription(row.get(&quot;description&quot;, String.class));</span>
+<span class="nc" id="L121">        entity.setLaunchDate(row.get(&quot;launch_date&quot;, java.time.LocalDate.class));</span>
+<span class="nc" id="L122">        entity.setDurationWeeks(row.get(&quot;duration_weeks&quot;, Integer.class));</span>
+<span class="nc" id="L123">        entity.setCapabilityIds(row.get(&quot;capability_ids&quot;, String.class));</span>
+<span class="nc" id="L124">        return entity;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

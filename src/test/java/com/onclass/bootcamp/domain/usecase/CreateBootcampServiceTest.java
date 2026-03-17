@@ -4,6 +4,7 @@ import com.onclass.bootcamp.application.service.CreateBootcampService;
 import com.onclass.bootcamp.domain.exception.ConflictException;
 import com.onclass.bootcamp.domain.exception.ValidationException;
 import com.onclass.bootcamp.domain.model.Bootcamp;
+import com.onclass.bootcamp.domain.model.CapabilityItem;
 import com.onclass.bootcamp.domain.port.BootcampRepositoryPort;
 import com.onclass.bootcamp.domain.port.BootcampReportCommandPort;
 import com.onclass.bootcamp.domain.port.CapabilityQueryPort;
@@ -21,6 +22,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -76,7 +78,10 @@ class CreateBootcampServiceTest {
                         List.of(1L, 2L)
                 )));
         // Mock de HU8 para no acoplar test a infraestructura externa.
-        when(capabilityQueryPort.findByIds(anyList())).thenReturn(Mono.just(List.of()));
+        when(capabilityQueryPort.findByIds(anyList())).thenReturn(Mono.just(List.of(
+                new CapabilityItem(1L, "Backend", List.of()),
+                new CapabilityItem(2L, "DevOps", List.of())
+        )));
         when(bootcampReportCommandPort.publishBootcampCreated(any(Bootcamp.class), anyList())).thenReturn(Mono.empty());
 
         // Ejecuta el caso de uso y valida el resultado esperado.
@@ -93,7 +98,7 @@ class CreateBootcampServiceTest {
         // Verifica que se ejecuto el guardado.
         verify(bootcampRepositoryPort).save(any(Bootcamp.class));
         // Verifica que se intento publicar snapshot HU8.
-        verify(capabilityQueryPort).findByIds(List.of(1L, 2L));
+        verify(capabilityQueryPort, atLeastOnce()).findByIds(List.of(1L, 2L));
         verify(bootcampReportCommandPort).publishBootcampCreated(any(Bootcamp.class), anyList());
     }
 
@@ -116,6 +121,27 @@ class CreateBootcampServiceTest {
                 .expectErrorMatches(error ->
                         error instanceof ConflictException
                                 && error.getMessage().equals("Bootcamp name already exists"))
+                .verify();
+    }
+
+    @Test
+    void createBootcampShouldFailWhenAnyCapabilityDoesNotExist() {
+        Bootcamp request = Bootcamp.create(
+                "Bootcamp Java",
+                "Entrenamiento backend",
+                LocalDate.of(2026, 4, 1),
+                12,
+                List.of(1L, 2L)
+        );
+
+        when(bootcampRepositoryPort.existsByNormalizedName(eq("bootcamp java"))).thenReturn(Mono.just(false));
+        when(capabilityQueryPort.findByIds(List.of(1L, 2L)))
+                .thenReturn(Mono.just(List.of()));
+
+        StepVerifier.create(createBootcampService.createBootcamp(request))
+                .expectErrorMatches(error ->
+                        error instanceof ValidationException
+                                && error.getMessage().equals("All capability ids must exist"))
                 .verify();
     }
 

@@ -20,17 +20,14 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CapabilityQueryAdapter implements CapabilityQueryPort, CapabilityCommandPort {
 
-    // Builder inyectado por Spring para construir clientes HTTP reactivos.
     private final WebClient.Builder webClientBuilder;
 
-    // URL base de capability-api configurable por properties o variable de entorno.
     @Value("${capability.api.base-url:http://localhost:8081}")
     private String capabilityApiBaseUrl;
 
     @Override
     public Mono<List<CapabilityItem>> findByIds(List<Long> ids) {
-        // Si no hay ids, devolvemos lista vacia sin hacer llamadas remotas.
-        if (ids == null || ids.isEmpty()) {
+        if (ids == null || ids.isEmpty()) { // Si no hay ids, devolvemos lista vacia sin hacer llamadas remotas.
             log.debug("findByIds: no ids received, returning empty list");
             return Mono.just(List.of());
         }
@@ -92,15 +89,11 @@ public class CapabilityQueryAdapter implements CapabilityQueryPort, CapabilityCo
         WebClient webClient = webClientBuilder.baseUrl(capabilityApiBaseUrl).build();
         log.debug("Deleting orphan capabilities in capability-api. ids={}", capabilityIds);
         return reactor.core.publisher.Flux.fromIterable(capabilityIds)
-                .flatMap(id -> webClient.delete()
+                .concatMap(id -> webClient.delete()
                         .uri("/api/v1/capabilities/{id}", id)
                         .retrieve()
                         .toBodilessEntity()
-                        .doOnNext(response -> log.info("Delete capability request completed for id={} status={}", id, response.getStatusCode()))
-                        .onErrorResume(error -> {
-                            log.warn("Unable to delete capability id={} in capability-api: {}", id, error.getMessage());
-                            return Mono.empty();
-                        }))
+                        .doOnNext(response -> log.info("Delete capability request completed for id={} status={}", id, response.getStatusCode())))
                 .then();
     }
 }

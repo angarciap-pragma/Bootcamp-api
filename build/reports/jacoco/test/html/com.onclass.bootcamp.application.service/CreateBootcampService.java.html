@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CreateBootcampService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">bootcamp-api</a> &gt; <a href="index.source.html" class="el_package">com.onclass.bootcamp.application.service</a> &gt; <span class="el_source">CreateBootcampService.java</span></div><h1>CreateBootcampService.java</h1><pre class="source lang-java linenums">package com.onclass.bootcamp.application.service;
+
+import com.onclass.bootcamp.domain.exception.ConflictException;
+import com.onclass.bootcamp.domain.exception.ValidationException;
+import com.onclass.bootcamp.domain.model.Bootcamp;
+import com.onclass.bootcamp.domain.port.BootcampReportCommandPort;
+import com.onclass.bootcamp.domain.port.BootcampRepositoryPort;
+import com.onclass.bootcamp.domain.port.CapabilityQueryPort;
+import com.onclass.bootcamp.domain.usecase.CreateBootcampUseCase;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import reactor.core.publisher.Mono;
+
+/**
+ * Implementa el caso de uso encargado de registrar bootcamps.
+ */
+<span class="fc" id="L17">@Slf4j</span>
+@RequiredArgsConstructor
+public class CreateBootcampService implements CreateBootcampUseCase {
+
+    private final BootcampRepositoryPort bootcampRepositoryPort;
+    private final CapabilityQueryPort capabilityQueryPort;
+    private final BootcampReportCommandPort bootcampReportCommandPort;
+
+    // Ejecuta el registro de bootcamp aplicando validaciones y unicidad.
+    @Override
+    public Mono&lt;Bootcamp&gt; createBootcamp(Bootcamp bootcamp) {
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        if (bootcamp == null) {</span>
+<span class="fc" id="L29">            return Mono.error(new ValidationException(&quot;Bootcamp payload is required&quot;));</span>
+        }
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        if (bootcamp.getId() != null) {</span>
+<span class="fc" id="L32">            return Mono.error(new ValidationException(&quot;Bootcamp id must be null for creation&quot;));</span>
+        }
+
+<span class="fc" id="L35">        return bootcampRepositoryPort.existsByNormalizedName(bootcamp.normalizedName())</span>
+<span class="fc" id="L36">                .filter(Boolean.TRUE::equals)</span>
+<span class="fc" id="L37">                .doOnNext(exists -&gt; log.warn(&quot;Duplicated bootcamp name '{}'&quot;, bootcamp.getName()))</span>
+<span class="fc" id="L38">                .flatMap(exists -&gt; Mono.&lt;Bootcamp&gt;error(new ConflictException(&quot;Bootcamp name already exists&quot;)))</span>
+<span class="fc" id="L39">                .switchIfEmpty(Mono.defer(() -&gt; capabilityQueryPort.findByIds(bootcamp.getCapabilityIds())</span>
+<span class="fc" id="L40">                        .flatMap(capabilities -&gt; {</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">                            if (capabilities.size() != bootcamp.getCapabilityIds().size()</span>
+<span class="pc bpc" id="L42" title="1 of 2 branches missed.">                                    || capabilities.stream().anyMatch(capability -&gt; &quot;Unknown&quot;.equals(capability.name()))) {</span>
+<span class="fc" id="L43">                                return Mono.error(new ValidationException(&quot;All capability ids must exist&quot;));</span>
+                            }
+<span class="fc" id="L45">                            return bootcampRepositoryPort.save(bootcamp)</span>
+<span class="fc" id="L46">                                    .doOnSuccess(this::publishReportAsync)</span>
+<span class="fc" id="L47">                                    .doOnSuccess(saved -&gt; log.info(&quot;Bootcamp persisted successfully with name={}&quot;, saved.getName()));</span>
+                        })));
+    }
+
+    // Publica el snapshot de reporte sin bloquear la respuesta principal del endpoint.
+    private void publishReportAsync(Bootcamp savedBootcamp) {
+<span class="fc" id="L53">        capabilityQueryPort.findByIds(savedBootcamp.getCapabilityIds())</span>
+<span class="fc" id="L54">                .flatMap(capabilities -&gt; bootcampReportCommandPort.publishBootcampCreated(savedBootcamp, capabilities))</span>
+<span class="fc" id="L55">                .doOnSuccess(unused -&gt; log.info(&quot;HU8 report publication completed for bootcampId={}&quot;, savedBootcamp.getId()))</span>
+<span class="pc" id="L56">                .doOnError(error -&gt; log.warn(</span>
+                        &quot;HU8 report publication failed for bootcampId={}: {}&quot;,
+<span class="nc" id="L58">                        savedBootcamp.getId(),</span>
+<span class="nc" id="L59">                        error.getMessage()</span>
+                ))
+<span class="pc" id="L61">                .onErrorResume(error -&gt; Mono.empty())</span>
+<span class="fc" id="L62">                .subscribe();</span>
+<span class="fc" id="L63">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>
